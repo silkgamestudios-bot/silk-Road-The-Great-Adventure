@@ -831,7 +831,8 @@ P.creditos=()=>head('Créditos','Quién hizo qué')
 
 /* ---------- Novedades (de las notas de cada versión) ---------- */
 NEWS.push(...[
-{v:536,ic:'🌋',c:'mapa1',t:'El Astillero del Desierto',s:'Nuevo lugar al sur-este del mapa, junto a la laguna: Maese Brandr prepara barcos porque se acerca un gran temblor. El Gremio de Cazadores tiene una cadena de Presagios que te lleva hasta allí.'},
+{v:537,ic:'⚓',c:'mapa1',t:'Puertos pesqueros con astillero',s:'Dos aldeas nuevas con su astillero: Puerto Espejismo (desierto, junto a una laguna escondida) y Puerto Escarcha (fiordo nórdico, con muelle sobre el lago). Con aldeanos, botes, redes, humo y presagios. La app instalada ahora abre mucho más rápido.'},
+{v:536,ic:'🌋',c:'mapa1',t:'El Astillero del Desierto',s:'Nuevo lugar al sur-este del mapa, en los Cañones Malditos: Maese Brandr prepara barcos porque se acerca un gran temblor. El Gremio de Cazadores tiene una cadena de Presagios que te lleva hasta allí.'},
 {v:535,ic:'⚓',c:'mapa1',t:'Encargos del Astillero',s:'Nuevos encargos diarios te llevan al Astillero (pestaña de la Herrería): conoce los barcos, aporta materiales y construye el tuyo antes de que se abra el mar el 21 de julio de 2027.'},
 {v:532,ic:'🪦',c:'mapa2',t:'Escenarios en pixel art',s:'Tumbas, picos de hielo, costillares, obeliscos de lava y velas dibujados en el estilo del juego, a la escala del héroe.'},
 {v:531,ic:'🏰',c:'mapa2',t:'Escenarios temáticos de jefes',s:'Cada jefe tiene su propio entorno: el castillo de Valdrak es un cementerio de sangre, tumbas y ataúdes; el oso, una caverna de hielo y garras; el dragón de huesos, una montaña de costillas y nidos.',li:['Valdrak: 8 zonas (puente, patio-cementerio, armería, capilla de sangre, biblioteca, torre lunar, catacumbas, trono)','Arenas con círculo ritual, murciélagos, lápidas, costillares y lava','Los 8 jefes del norte con su zona: glaciar, cadenas del lobo, túmulos, forja de Surt, raíces, Niflheim, serpiente y Ragnarök']},

@@ -22,4 +22,6 @@ v532 - Escenarios rehechos en pixel art con el estilo del juego (tumbas, picos d
 v533 - Instalable como app (PWA/APK): manifest.webmanifest, iconos 512 y maskable, pantalla completa horizontal
 v534 - Botón "Instalar app" en la página de inicio (Android: instalación directa; iOS: guía Compartir → Añadir a inicio)
 v535 - Encargos del Astillero: 5 encargos nuevos (visitar el Astillero, aportar materiales, terminar un barco); cada día sale uno hasta que el jugador lo conoce
-v536 - Astillero del Desierto: lugar fisico (mapa 1, abajo a la derecha junto a la laguna), presagios del terremoto que abre el mar (7/21/2027), cadena Presagios en el Gremio de Cazadores; la pestana Astillero sale de la Herreria
+v536 - Astillero del Desierto: lugar fisico (mapa 1, abajo a la derecha en los Cañones Malditos), presagios del terremoto que abre el mar (7/21/2027), cadena Presagios en el Gremio de Cazadores; la pestana Astillero sale de la Herreria
+v537 - Puertos pesqueros con astillero en ambos mapas (astillero.js): Puerto Espejismo y Puerto Escarcha, con aldeanos, muelle, botes, redes y ambiente; mobs y arboles fuera de la aldea. App: sw.js con cache (abre mas rapido), boton Instalar con progreso de descarga y errores visibles, manifest corregido (start_url play.html + accesos directos a cada mapa)
+v538 - Puerto Espejismo ahora tiene su laguna (agua real en el mapa 1, muelle largo, botes flotando, juncos y pescadores)

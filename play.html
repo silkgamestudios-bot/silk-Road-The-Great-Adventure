@@ -1000,7 +1000,7 @@ let seed=W2M?29:11;const R=()=>(seed=seed*16807%2147483647)/2147483647;
 const NMS=[];const TBL=[[-4,-15],[5,-15],[-13,-15],[-22,-7],[5,-7],[-22,1],[14,-15],[14,-7],[-22,-15],[-13,-7],[-13,1],[14,1],[14,9],[-22,9]],TLAMP=[[-17,-10],[-8,-10],[1,-10],[10,-10],[19,-10],[-17,-2],[-8,-2],[10,-2],[19,-2],[-17,6],[-8,6],[10,6],[19,6],[-3,-3],[3,-3]],TSTALL=[[-14,9],[-8,9],[-2,9],[4,9],[10,9]];
 const solid=t=>t==2||t==3||t==6||t==9;const TREE=new Uint8Array(W*H);const FRC=[[2.5,1,7.5,1],[2.5,6.2,7.5,6.2],[7.5,1,7.5,6.2],[2.5,1,2.5,2],[2.5,3.2,2.5,6.2]];
 function fenceBlk(x,y,r){const tx=Math.floor(x/T),ty=Math.floor(y/T);if(M[ty]===undefined||M[ty][tx]!=5)return 0;for(const c of C){const ox=x-c.tx*T,oy=y-c.ty*T;if(Math.abs(ox)>9*T||Math.abs(oy)>9*T)continue;for(const q of FRC)if(ox>=q[0]*T-4-r&&ox<=q[2]*T+5+r&&oy>=q[1]*T-4-r&&oy<=q[3]*T+5+r)return 1;return 0}return 0}
-const ncity=(x,y,r)=>C.some(c=>Math.hypot(c.tx-x,c.ty-y)<r)||NMS.some(z=>Math.hypot(z.tx-x,z.ty-y)<Math.min(r,32));
+const ncity=(x,y,r)=>C.some(c=>Math.hypot(c.tx-x,c.ty-y)<r)||(typeof AST!='undefined'&&AST&&Math.hypot(AST.tx-x,AST.ty-y)<Math.min(r,36))||NMS.some(z=>Math.hypot(z.tx-x,z.ty-y)<Math.min(r,32));
 const M=[],TM=new Uint8Array(W*H),RGI=new Uint8Array(W*H),TL=new Uint8Array(W*H);
 for(let y=0;y<H;y++){M[y]=new Array(W);for(let x=0;x<W;x++)M[y][x]=R()<.22?1:0}
 for(let by=0;by<H/2;by++)for(let bx=0;bx<W/2;bx++){const x=bx*2,y=by*2;let bi=0,bd=1e9;for(let i=0;i<RG.length;i++){const r=RG[i],dx=x-r.x,dy=y-r.y,d=Math.sqrt(dx*dx+dy*dy)+Math.sin(x*.045+i*1.7)*22+Math.cos(y*.05-i)*22;if(d<bd){bd=d;bi=i}}
@@ -1025,7 +1025,9 @@ C.forEach(c=>{for(let dy=-30;dy<=30;dy++)for(let dx=-34;dx<=34;dx++){const r=M[c
  for(let dy=-18;dy<=15;dy++)for(const dx of [-24,23]){const r=M[c.ty+dy];if(r&&TL[(c.ty+dy)*W+c.tx+dx]==1&&(dy&1)==0)r[c.tx+dx]=1}
  for(const [fx,fy,fw,fh] of TBL.map(b=>[b[0],b[1],5,3]).concat(TSTALL.map(b=>[b[0],b[1]+1,2,1]),[[0,0,1,1],[-1,-1,1,1],[1,-1,1,1],[0,1,1,1]]))for(let dy=0;dy<fh;dy++)for(let dx=0;dx<fw;dx++){const r=M[c.ty+fy+dy];if(r&&r[c.tx+fx+dx]!==undefined)r[c.tx+fx+dx]=6}});
 const LMN=['Túmulo del Rey Hueco','Piedra de Runas Rotas','Naufragio del Drakkar Negro','Torre de Vigía del Cuervo','Altar de Odín','Cripta de Ymir','Mirador de la Aurora','Fortín del Lobo Gris','Santuario de Freyja','Tumba del Berserker','Árbol Mundo Marchito','Puente de Hielo Roto','Cueva de la Völva','Monolito del Trueno','Campo de los Caídos','Faro del Fin del Mundo','Salón en Ruinas de Hrolf','Fuente de Mimir','Cairn del Navegante','Hoguera de los Skalds','Colmillo de Fenrir','Gruta de la Escarcha Eterna','Trono de Hielo Negro','Estela de Sigurd'];const LM=[];{const P1=['Oasis','Ruinas','Templo','Torre','Altar','Cripta','Mirador','Fortaleza','Santuario','Tumba'],S1=['de la Luna','del Viento','de Jade','del Halcón','de Ceniza','de Sangre','Perdido','Silente','Caído','Olvidado','del Sol','de Hielo'];let tries=0;while(LM.length<24&&tries++<4000){const x=20+Math.floor(R()*(W-40)),y=20+Math.floor(R()*(H-40));if(ncity(x,y,25)||LM.some(l=>Math.hypot(l.tx-x,l.ty-y)<70))continue;const i=LM.length;LM.push({n:W2M?LMN[i%24]:P1[i%10]+' '+S1[(i*5+i%3)%12],tx:x,ty:y})}}
-if(!W2M)LM.push({n:'Astillero del Desierto',tx:1252,ty:832,ast:1});var AST=LM.find(l=>l.ast)||null;if(AST){for(let dy=-7;dy<=7;dy++)for(let dx=-9;dx<=9;dx++){const t=M[AST.ty+dy][AST.tx+dx];if(t==2||t==3||t==4)M[AST.ty+dy][AST.tx+dx]=1}}
+LM.push(W2M?{n:'Astillero del Fiordo',tx:800,ty:612,ast:1,vn:'Puerto Escarcha',vs:'Varadero y aldea pesquera'}:{n:'Astillero del Desierto',tx:1238,ty:832,ast:1,vn:'Puerto Espejismo',vs:'Astillero y aldea pesquera'});var AST=LM.find(l=>l.ast)||null;if(AST){const x0=AST.tx+(W2M?-26:-14),x1=AST.tx+(W2M?26:30),y0=AST.ty+(W2M?-13:-14),y1=AST.ty+(W2M?22:16);for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const t=M[y][x];if(t==2||t==4||t==5||t==6||t==8||t==9||(!W2M&&t==7&&x>=AST.tx-14&&x<=AST.tx+30&&y>=AST.ty-3&&y<=AST.ty+4&&x>=1225))M[y][x]=0}
+ if(W2M){for(let y=AST.ty-20;y<=AST.ty-12;y++)for(let x=AST.tx-1;x<=AST.tx;x++)M[y][x]=1}else{const cx=AST.tx-32,cy=AST.ty;for(let y=cy-17;y<=cy+17;y++)for(let x=cx-19;x<=cx+19;x++){const e=((x-cx)/17)**2+((y-cy)/15)**2+((((x*73856093)^(y*19349663))&7)-3.5)*.012;if(e<1)M[y][x]=3}for(let y=AST.ty;y<=AST.ty+1;y++)for(let x=AST.tx-31;x<=AST.tx-6;x++)M[y][x]=1}}
+if(AST)setTimeout(()=>{try{const sc=document.createElement('script');sc.src='astillero.js?v=538';document.head.appendChild(sc)}catch(e){}},0);
 LM.forEach(l=>{for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const t=M[l.ty+dy][l.tx+dx];if(t==2||t==3)M[l.ty+dy][l.tx+dx]=1}
  let bc=C[0],bd=1e9;C.forEach(c=>{const d=Math.hypot(c.tx-l.tx,c.ty-l.ty);if(d<bd){bd=d;bc=c}});const n=Math.ceil(bd);
  for(let k=0;k<=n;k++){const x=Math.round(l.tx+(bc.tx-l.tx)*k/n),y=Math.round(l.ty+(bc.ty-l.ty)*k/n);const t=M[y][x];if(t==2||t==3)M[y][x]=1}});
@@ -1088,7 +1090,7 @@ const inTown=(o,m)=>!UW.on&&C.some(c=>{const e=c.ex||Z4,dx=o.x/T-c.tx-.5,dy=o.y/
 /* Los monstruos comunes no pueden vivir dentro de pueblos, ferias ni muros: ahí no se les puede dañar y quedan 'atascados' */
 function mobPurge(){for(let i=E.length-1;i>=0;i--){const e=E[i];if(e.boss||e.guard||e.drg||e.zb||e.zz||e.pred||e.tmp||e.dg||e.hx==null)continue;const tx=Math.floor(e.hx/T),ty=Math.floor(e.hy/T),r=M[ty];if(!r||solid(r[tx])||inTown({x:e.hx,y:e.hy},3)||nmAt({x:e.hx,y:e.hy},4))E.splice(i,1)}}
 const HPT=[30,100,220,420,750,1600,2800,4600,7500],mobHP=t=>HPT[Math.max(0,Math.min(8,t|0))];
-function placeE(e,tx,ty,ti){e.hx=tx*T+16+(R()-.5)*40;e.hy=ty*T+16+(R()-.5)*40;e.x=e.hx;e.y=e.hy;e.ty=ti;e.mx=e.hp=mobHP(ti);e.sp=(66+ti*2.5)*.75;e.t=0;e.dead=0;e.stun=0}
+function placeE(e,tx,ty,ti){if(typeof AST!='undefined'&&AST){const dx=tx-AST.tx,dy=(ty-AST.ty)*1.4,d=Math.hypot(dx,dy);if(d<26){const a=d>.01?Math.atan2(dy,dx):1;tx=Math.max(2,Math.min(W-3,Math.round(AST.tx+Math.cos(a)*27)));ty=Math.max(2,Math.min(H-3,Math.round(AST.ty+Math.sin(a)*27/1.4)))}}e.hx=tx*T+16+(R()-.5)*40;e.hy=ty*T+16+(R()-.5)*40;e.x=e.hx;e.y=e.hy;e.ty=ti;e.mx=e.hp=mobHP(ti);e.sp=(66+ti*2.5)*.75;e.t=0;e.dead=0;e.stun=0}
 function respawn(e){if(e.hive&&e.hz!=null&&!(hzLeft(e.hz)>hzAlive(e.hz))){e.dead=1e9;e.hzOff=1;return}if(e.guard){guardReset(e);return}if(e.boss){bossReset(e);e.dead=0;return}if(e.twb&&e.dg)try{twRev(e)}catch(x){}e.x=e.hx;e.y=e.hy;e.hp=e.mx;e.dead=0;e.stun=0;e.xfT=0;e.xkT=0;e.gs=0}
 /* === MOBS+ v1: variantes de zona, patrulla, visión y persecución === */
 let _v=7;const VR=()=>(_v=_v*48271%2147483647)/2147483647;
@@ -1695,11 +1697,11 @@ function encPool(){if(ENCPOOL)return ENCPOOL;const L=[],add=o=>{o.id='e'+L.lengt
  /* 5) Variantes (10 × 2) */
  for(const v in ENCV){const z=ENCV[v];[[6,1],[15,2]].forEach(([n,s])=>add({cat:'kil',ic:'🐾',n:'Rastreador',d:'Derrota '+n+' '+z[1].toLowerCase(),k:'cnt',tg:n,s,get:()=>(P.st.vk||{})[v]|0,lv:z[2]}))}
  /* 5b) Astillero del Desierto (mapa 1): presagio del terremoto que abrirá el mar */
- if(!W2M){const R0=(ic,n,d,tg,sz,get,lv)=>add({cat:'ast',ic,n,d,k:'cnt',tg,s:sz,get,lv});
- R0('⚓','Curioso del astillero','Ve al Astillero del Desierto (abajo a la derecha, junto a la laguna) y habla con Maese Brandr: dicen que el mar se acerca',1,1,()=>P.st.as|0,1);
- R0('🪵','Proveedor del astillero','Aporta 25 materiales a la obra de un barco en el Astillero del Desierto',25,2,()=>P.st.ap|0,10);
- R0('🧵','Proveedor del astillero','Aporta 100 materiales a la obra de un barco en el Astillero del Desierto',100,3,()=>P.st.ap|0,10);
- R0('🛶','Maestro de ribera','Termina la construcción de un barco en el Astillero del Desierto antes del Gran Temblor',1,3,()=>P.st.ab|0,10)}
+ {const R0=(ic,n,d,tg,sz,get,lv)=>add({cat:'ast',ic,n,d,k:'cnt',tg,s:sz,get,lv});
+ R0('⚓','Curioso del astillero','Ve a '+AST_WHERE+' y habla con '+AST_MASTER+': dicen que el mar se acerca',1,1,()=>P.st.as|0,1);
+ R0('🪵','Proveedor del astillero','Aporta 25 materiales a la obra de un barco en '+AST_WHERE,25,2,()=>P.st.ap|0,10);
+ R0('🧵','Proveedor del astillero','Aporta 100 materiales a la obra de un barco en '+AST_WHERE,100,3,()=>P.st.ap|0,10);
+ R0('🛶','Maestro de ribera','Termina la construcción de un barco en '+AST_WHERE+' antes del Gran Temblor',1,3,()=>P.st.ab|0,10)}
  /* 6) Oficios y rutinas */
  const R=(ic,n,txt,get,arr,cat,lv)=>arr.forEach((t,j)=>add({cat:cat||'ofi',ic,n,d:txt(t),k:'cnt',tg:t,s:j+1,get,lv:lv||1}));
  R('🏹','Cazador novato',t=>'Caza '+t+' animales salvajes',()=>P.hu|0,[5,12,25]);
@@ -4341,7 +4343,7 @@ async function scrollUse(k){const s=SCP[k];if(!s||P.hp<=0)return;if(modal&&$('he
  try{$('hero').hidden=true;unm()}catch(e){}toast(s.ic+' '+s.n+': llegaste a '+(rc.n||'la ciudad más cercana'),3500);vib([30,30,30]);save()}
 function hzShop(){const el=$('hz');el.hidden=false;
  el.innerHTML=`<h2>🏹 Gremio de Cazadores</h2>${HZTABS(2)}<p>🪙 ${fmt(P.gold)} · 🪢 Lazos: <b>${P.fd.lazo|0}</b></p><div class="prm" style="flex-direction:column;align-items:stretch"><b>🪢 Fabricar lazo</b><small>El lazo sirve para domar monturas salvajes: gastas 1 por intento, y si fallas se pierde. Ya no se vende: se fabrica. Receta por lazo: <b>${LZC.tel} 🕸️ telas de araña + ${LZC.cur} 🟫 pieles de lobo + ${fmt(LZC.gd)} 🪙</b>. Las telas caen de arañas (12%) y las pieles de lobos (8%). Tienes 🕸️ ${P.fd.tel|0} · 🟫 ${P.fd.cur|0}. Todo se comercia en 🤝 Jugadores.</small><div class="row2" style="display:grid;gap:6px;margin-top:6px">${[1,5,10].map(q=>{const ok=(P.fd.tel|0)>=LZC.tel*q&&(P.fd.cur|0)>=LZC.cur*q&&P.gold>=LZC.gd*q;return `<button data-z="Blc${q}" ${ok?'':'style="opacity:.55"'}>Fabricar ${q} · ${fmt(LZC.tel*q)} 🕸️ + ${fmt(LZC.cur*q)} 🟫 + ${fmt(LZC.gd*q)} 🪙</button>`}).join('')}</div></div><div class="prm" style="flex-direction:column;align-items:stretch;margin-top:8px"><b>📜 Pergaminos de viaje</b><small>Se compran con oro y se usan desde 🎒 Provisiones o con un atajo rápido. Cada uso gasta 1 pergamino.</small>${Object.keys(SCP).map(k=>{const s=SCP[k],ok=P.gold>=s.p;return `<div class="row2" style="display:grid;gap:4px;margin-top:6px"><small>${s.ic} <b>${s.n}</b> · tienes <b>${P.fd[k]|0}</b><br>${s.d}</small><button data-z="Ps${k}" ${ok?'':'style="opacity:.55"'}>Comprar 1 · ${fmt(s.p)} 🪙</button></div>`}).join('')}</div><div class="row2"><button data-z="x">Salir</button></div>`}
-function hzR(){const el=$('hz');el.hidden=false;if(HZV==3&&!W2M)return presR();if(HZV==2)return hzShop();if(HZV==1)return btyR();const act=Object.keys(P.hz).length;el.innerHTML=`<h2>🏹 Gremio de Cazadores</h2>${HZTABS(0)}<p><small>Elige una bestia y mata mil: cada mil es una etapa (hasta 6/6). Puedes <b>cobrar</b> la etapa que prefieras: poco oro (sube un % por cada etapa más, según el nivel de la bestia), buena XP y una probabilidad muy baja de un objeto al azar (de cualquier clase: véndelo a quien lo necesite) o una bolsa de oro. Solo con 6/6 hay <b>una única oportunidad</b> contra el Jefe de la Horda, en un altar tenebroso y apartado. Hasta 3 contratos.</small></p>`+BN.map((b,ty)=>hzCard(ty,act)).join('')+'<div class="row2"><button data-z="x">Salir</button></div>'}
+function hzR(){const el=$('hz');el.hidden=false;if(HZV==3)return presR();if(HZV==2)return hzShop();if(HZV==1)return btyR();const act=Object.keys(P.hz).length;el.innerHTML=`<h2>🏹 Gremio de Cazadores</h2>${HZTABS(0)}<p><small>Elige una bestia y mata mil: cada mil es una etapa (hasta 6/6). Puedes <b>cobrar</b> la etapa que prefieras: poco oro (sube un % por cada etapa más, según el nivel de la bestia), buena XP y una probabilidad muy baja de un objeto al azar (de cualquier clase: véndelo a quien lo necesite) o una bolsa de oro. Solo con 6/6 hay <b>una única oportunidad</b> contra el Jefe de la Horda, en un altar tenebroso y apartado. Hasta 3 contratos.</small></p>`+BN.map((b,ty)=>hzCard(ty,act)).join('')+'<div class="row2"><button data-z="x">Salir</button></div>'}
 /* ===== 🎯 SE BUSCA: recompensas por jugadores (PvP) ===== */
 const BT={l:[],kb:[],hunter:0,pv:0,st:{k:0,d:0},min:10000,ld:0,tab:0,acc:{},nm:{},trk:{}};
 (function(){const st=document.createElement('style');st.textContent='.btt{display:flex;gap:6px;margin:4px 0 8px}.btt button{flex:1;padding:7px 4px;border-radius:999px;opacity:.65;font-weight:700}.btt button.on{opacity:1;outline:2px solid #ffd666}.wp{position:relative;margin:12px 4px;padding:10px 10px 8px;border-radius:5px;background:linear-gradient(135deg,#ecd7a6,#d1b074 60%,#b99552);color:#3b2511!important;text-align:center;box-shadow:0 5px 14px #000a,inset 0 0 24px #7a5a2e99;border:2px solid #7a5a2e;transform:rotate(-.6deg)}.wp:nth-of-type(even){transform:rotate(.7deg)}.wp:before,.wp:after{content:"📌";position:absolute;top:-9px;font-size:16px}.wp:before{left:8px}.wp:after{right:8px}.wp h4{margin:0;font:900 23px Georgia,serif;letter-spacing:4px;color:#5a1c0c;text-shadow:1px 1px 0 #f6e6bd}.wp .wpi{width:88px;height:88px;image-rendering:pixelated;border:3px double #5a3a1a;background:#f3e3b8;margin:5px auto;display:block;filter:sepia(.35) contrast(1.05)}.wp .wpn{font:900 18px Georgia,serif}.wp .wpr{font:800 16px Georgia,serif;color:#6b1d0a;margin:4px 0}.wp small{color:#4a3016!important}.wp .wpo{font:700 11px Georgia,serif;letter-spacing:2px;color:#5a1c0c}.wp button{margin-top:5px}';document.head.appendChild(st)})();
@@ -4570,6 +4572,7 @@ function unstick(){if(!blk(P.x,P.y,9))return;for(let r=1;r<12;r++)for(let a=0;a<
 function buildTrees(){TREE.fill(0);const near=(x,y)=>(TMP&&Math.hypot(TMP.x-x,TMP.y-y)<28)||(PTP&&Math.hypot(PTP.x-x,PTP.y-y)<28)||C.some(c=>Math.abs(c.tx-x)<17&&Math.abs(c.ty-y)<17)||LAIRS.some(l=>Math.hypot(l.x-x,l.y-y)<9)||ALTARS.some(l=>Math.hypot(l.x-x,l.y-y)<9)||BOSS.some(b=>Math.hypot(b.ax-x,b.ay-y)<10)||LM.some(l=>Math.hypot(l.tx-x,l.ty-y)<3);
  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){if(M[y][x]!=0)continue;const h=hsh(x,y),b=RG[RGI[y*W+x]].b;if(((b=='f'&&h<3)||(b=='g'&&h<1)||(h<3&&(M[y][x+1]==3||M[y][x-1]==3||M[y+1][x]==3||M[y-1][x]==3)))&&!near(x,y)&&(((x*374761393)+(y*668265263))>>>0)%10<4)TREE[y*W+x]=1}
  for(const c of C)for(let dy=-21;dy<=18;dy++)for(let dx=-27;dx<=27;dx++){const x=c.tx+dx,y=c.ty+dy;if(x>0&&y>0&&x<W&&y<H)TREE[y*W+x]=0}
+ if(AST)for(let dy=-24;dy<=24;dy++)for(let dx=-30;dx<=32;dx++){const x=AST.tx+dx,y=AST.ty+dy;if(x>0&&y>0&&x<W&&y<H)TREE[y*W+x]=0}
  for(const z of NMS)for(let dy=-21;dy<=21;dy++)for(let dx=-27;dx<=27;dx++){const x=z.tx+dx,y=z.ty+dy;if(x>0&&y>0&&x<W&&y<H)TREE[y*W+x]=0}
  for(const e of E)if(!e.boss&&!e.guard)nudge(e);for(const w of WL)nudge(w);for(const w of WM)nudge(w)}
 /* mobs -50%: se quita la mitad (de forma determinista) de los enemigos comunes del mundo */
@@ -6142,7 +6145,7 @@ const chUn=()=>Object.values(CHT.s.dm||{}).reduce((a,d)=>a+(d.un|0),0)+((CHT.s.r
 const chNm=(u,n,gt)=>'<b class="chn" data-u="'+hx(u)+'" data-n="'+hx(n)+'">'+(gt?'<i>['+hx(gt)+']</i> ':'')+hx(n)+'</b>';
 const chTime=t=>{const d=new Date(t||Date.now());return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
 /* ===== v154: versión, conectados, reinicio y actualización suave ===== */
-const SR_V='sr-v536';let UPD=null,RSN=0;
+const SR_V='sr-v538';let UPD=null,RSN=0;
 /* v438 *//* v438: ACTUALIZACIÓN SEGURA. Un celular con versión vieja jugaba para siempre en modo local (sin ver a sus compañeros ni los mismos enemigos) porque el aviso se quitó en v360 y la actualización quedaba en «nunca».
    Ahora: aviso visible y se actualiza solo cuando no hay pelea (máx. 2 intentos cada 10 min para no caer en bucles). */
 const UPDV={w:0,tries(){try{return JSON.parse(localStorage.getItem('sr_updh')||'[]').filter(t=>Date.now()-t<6e5).length}catch(e){return 0}},
@@ -6759,7 +6762,7 @@ function astS(){if(!P.ast||typeof P.ast!='object')P.ast={};const a=P.ast;if(!a.p
 function astClean(){const a=astS();for(const sh of SHIPS){a.s[sh.id]=Math.min(1,Math.max(0,a.s[sh.id]|0));const p=a.p[sh.id];if(!p||typeof p!='object'){delete a.p[sh.id];continue}p.h=p.h&&typeof p.h=='object'?p.h:{};for(const k in sh.c)p.h[k]=Math.min(sh.c[k],Math.max(0,p.h[k]|0));for(const k in p.h)if(!(k in sh.c))delete p.h[k];p.t0=Math.max(0,+p.t0||0)}}
 function astCheck(say){const a=astS();let n=0;for(const sh of SHIPS){const p=a.p[sh.id];if(p&&p.t0>0&&Date.now()>=p.t0+sh.h*36e5){a.s[sh.id]=1;delete a.p[sh.id];n++;P.st.ab=(P.st.ab|0)+1;if(say)toast('⚓ ¡Tu '+sh.ic+' '+sh.n+' está listo en el Astillero!',5000);try{save()}catch(e){}}}return n}
 setInterval(()=>{try{if(P.chosen)astCheck(1)}catch(e){}},30000);
-/* v536: ASTILLERO DEL DESIERTO (Mapa 1, abajo a la derecha, junto a la laguna). Lugar físico + presagios del terremoto que abrirá el mar (SEA_TS) + cadena de misiones del Gremio de Cazadores. */
+/* v536: ASTILLERO DEL DESIERTO (Mapa 1, abajo a la derecha, en los Cañones Malditos). Lugar físico + presagios del terremoto que abrirá el mar (SEA_TS) + cadena de misiones del Gremio de Cazadores. */
 function seaDays(){return Math.ceil((SEA_TS-Date.now())/864e5)}
 function astStage(){const d=seaDays();return d<=0?5:d<=7?4:d<=30?3:d<=90?2:d<=180?1:0}
 const AST_OM=[
@@ -6769,12 +6772,21 @@ const AST_OM=[
  ['El tiempo se cumple','Los temblores son diarios y la tierra cruje por las noches. El presagio se está cumpliendo: hay que moverse YA. Cada madero cuenta; el astillero trabaja sin descanso.'],
  ['La tierra va a abrirse','Es cuestión de horas. El suelo se parte y el aire huele a mar. Quien tenga barco podrá zarpar; quien no, verá cómo se abre el horizonte.'],
  ['El mar despertó','La tierra se abrió y el mar entró en el desierto. El Astillero ya puede botar los barcos: ¡a zarpar!']];
-function astOmenBox(){const o=AST_OM[astStage()],d=seaDays();return '<div class="pbx"><b>🌋 '+o[0]+'</b><br><small>'+o[1]+(d>0?'<br><i>Faltan '+d+' día'+(d==1?'':'s')+' para el Gran Temblor (21 de julio de 2027).</i>':'')+'</small></div>'}
-function astNear(){if(W2M||!window.AST)return false;return Math.hypot(P.x-(AST.tx*T+16),P.y-(AST.ty*T+16))<120}
+const AST_WHERE=W2M?'el Astillero del Fiordo (al sur del Lago Congelado)':'el Astillero del Desierto (abajo a la derecha, junto a la laguna escondida de los Cañones Malditos)',AST_MASTER=W2M?'Maestro Ívarr':'Maese Brandr';
+const AST_OMN=[
+ ['Rumores','Los pescadores del fiordo dicen que el hielo del lago canta de noche y que los peces huyen hacia el norte. El Maestro Ívarr, constructor de drakkars, asegura que los viejos presagios vuelven.'],
+ ['Temblores leves','El hielo cruje bajo los pies y los cuervos abandonan los acantilados. El varadero ya reúne madera de pino.'],
+ ['Grietas en el hielo','Se abren grietas en el hielo, el lago humea y las runas brillan solas. El Maestro Ívarr pide manos: hay que tener cascos listos antes de que llegue.'],
+ ['El tiempo se cumple','Los temblores son diarios y el lago hierve bajo el hielo. El presagio se está cumpliendo: hay que moverse YA. Cada tabla cuenta.'],
+ ['El hielo va a partirse','Es cuestión de horas. El suelo se abre y el aire huele a sal. Quien tenga drakkar podrá zarpar; quien no, verá cómo se abre el horizonte.'],
+ ['El mar despertó','La tierra se abrió y el mar entró en los fiordos. El varadero ya puede botar los barcos: ¡a zarpar!']];
+function astOm(){return(W2M?AST_OMN:AST_OM)[astStage()]}
+function astOmenBox(){const o=astOm(),d=seaDays();return '<div class="pbx"><b>🌋 '+o[0]+'</b><br><small>'+o[1]+(d>0?'<br><i>Faltan '+d+' día'+(d==1?'':'s')+' para el Gran Temblor (21 de julio de 2027).</i>':'')+'</small></div>'}
+function astNear(){if(!AST)return false;return Math.hypot(P.x-(AST.tx*T+16),P.y-(AST.ty*T+16))<120}
 function astOpen(){if(modal||!astNear())return;modal=1;SH.m='hr';SH.ast=1;SH.cat='W';SH.vsrc=null;SH.vs=new Set();SH.sel=-1;SH.tab='r';SH.L=1;P.st.as=(P.st.as|0)+1;astPr(1);shR()}
 /* Cadena "Presagios" (Gremio de Cazadores): 1 ir al Astillero · 2 aportar materiales · 3 terminar un barco */
 const PR_ST=[
- {n:'Un aviso del gremio',d:'Los cazadores notan cosas raras en el sur: huellas que huyen hacia el Astillero del Desierto, junto a la laguna (abajo a la derecha del mapa). Ve a ver a Maese Brandr y escucha qué teme.',ck:()=>1,go:1},
+ {n:'Un aviso del gremio',d:'Los cazadores notan cosas raras: huellas de animales que huyen hacia '+AST_WHERE+'. Ve a ver a '+AST_MASTER+' y escucha qué teme.',ck:()=>1,go:1},
  {n:'Madera para Maese Brandr',d:'El maestro astillero necesita manos y materiales antes del Gran Temblor. Aporta 60 materiales a la obra de un barco en el Astillero.',ck:()=>(P.st.ap|0)-(astPrS().b||0)>=60,tg:60,cnt:()=>Math.max(0,(P.st.ap|0)-(astPrS().b||0))},
  {n:'Un casco antes del desastre',d:'Termina la construcción de un barco en el Astillero: cuando la tierra se abra, los que tengan casco saldrán primero.',ck:()=>(P.st.ab|0)-(astPrS().b2||0)>=1,tg:1,cnt:()=>Math.max(0,(P.st.ab|0)-(astPrS().b2||0))}];
 function astPrS(){const a=astS();if(!a.pr||typeof a.pr!='object')a.pr={n:0,ok:0,b:0,b2:0,tk:0};return a.pr}
@@ -6783,76 +6795,13 @@ function astPrAct(a){const s=astPrS();if(s.n>=PR_ST.length)return;
  if(a=='a'&&!s.tk){s.tk=1;s.ok=0;s.b=P.st.ap|0;s.b2=P.st.ab|0;toast('📜 Misión aceptada: '+PR_ST[s.n].n,3000)}
  else if(a=='r'&&s.tk&&s.ok){const xp=Math.max(20,Math.round(xpNeed(Math.max(1,P.lv))*.02*(s.n+1))),go=Math.round(xp*.12);P.gold+=go;gainXpB(xp);toast('✅ '+PR_ST[s.n].n+': +'+fmt(xp)+' XP · +'+fmt(go)+' 🪙',3500);s.n++;s.tk=0;s.ok=0;if(s.n>=PR_ST.length)setTimeout(()=>toast('⚓ Maese Brandr te agradece: el Astillero ya confía en ti',4500),1200);chk();save()}
  hzR()}
-function presR(){const el=$('hz');el.hidden=false;const s=astPrS(),o=AST_OM[astStage()],done=s.n>=PR_ST.length,st=PR_ST[s.n];astPr(0);
- let h='<h2>🏹 Gremio de Cazadores</h2>'+HZTABS(3)+'<div class="pbx"><b>🌋 Presagio: '+hx(o[0])+'</b><br><small>'+hx(o[1])+'</small></div><p><small>Los cazadores del gremio no hablan en acertijos: saben que algo grande se acerca y que el Astillero del Desierto (abajo a la derecha del mapa, junto a la laguna) es donde se prepara la gente.'+(seaDays()>0?' Faltan <b>'+seaDays()+'</b> días para el Gran Temblor.':'')+'</small></p>';
+function presR(){const el=$('hz');el.hidden=false;const s=astPrS(),o=astOm(),done=s.n>=PR_ST.length,st=PR_ST[s.n];astPr(0);
+ let h='<h2>🏹 Gremio de Cazadores</h2>'+HZTABS(3)+'<div class="pbx"><b>🌋 Presagio: '+hx(o[0])+'</b><br><small>'+hx(o[1])+'</small></div><p><small>Los cazadores del gremio no hablan en acertijos: saben que algo grande se acerca y que '+AST_WHERE+' es donde se prepara la gente.'+(seaDays()>0?' Faltan <b>'+seaDays()+'</b> días para el Gran Temblor.':'')+'</small></p>';
  if(done)h+='<div class="pbx"><b>✅ Presagios completos</b><br><small>Ya ayudaste a preparar el Astillero. Sigue aportando materiales y construyendo barcos antes del Gran Temblor.</small></div>';
  else{const p=st.cnt?Math.min(st.tg,st.cnt()):(s.ok?1:0),tg=st.tg||1;h+='<div class="pbx"><b>📜 '+(s.n+1)+'/'+PR_ST.length+' · '+hx(st.n)+'</b><br><small>'+hx(st.d)+'</small><br><small>Progreso: '+(s.tk?(s.ok?'✔ listo':fmt(p)+' / '+fmt(tg)):'sin aceptar')+'</small><div class="row2">'+(!s.tk?'<button data-z="Pa">Aceptar misión</button>':(s.ok?'<button data-z="Pr">Cobrar</button>':'<small>🎯 Sigue en curso</small>'))+'</div></div>'}
  h+='<div class="row2"><button data-z="x">Salir</button></div>';el.innerHTML=h}
-function HZTABS(on){return '<div class="btt">'+['🏹 Contratos','🎯 Se busca (PvP)','🛠️ Fabricar',(W2M?'':'📜 Presagios')].filter(Boolean).map((t,i)=>'<button'+(i==on?' class="on"':'')+' data-z="Bv'+i+'">'+t+'</button>').join('')+'</div>'}
-/* dibujo: el astillero se pinta una vez en un lienzo pequeño y se amplía x2 sin suavizar (mismo look de pixel art que los sprites) */
-let AST_CV=null,AST_K=-1;
-function astBuild(st){const cv=document.createElement('canvas');cv.width=200;cv.height=120;const c=cv.getContext('2d');c.imageSmoothingEnabled=false;
- const R=(col,x,y,w,h)=>{c.fillStyle=col;c.fillRect(x,y,w,h)},O='#1c0f08',W1='#7a4a24',W2='#a06a34',W3='#c48c4c',W4='#4e2e14',S='#e6d3a0',S2='#bda56c',G='#8a7552';
- const PL=(col,pts)=>{c.fillStyle=col;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fill()};
- /* tierra apisonada */
- c.fillStyle='rgba(96,66,36,.55)';c.beginPath();c.ellipse(100,84,96,30,0,0,7);c.fill();c.fillStyle='rgba(70,46,24,.5)';c.beginPath();c.ellipse(100,88,84,22,0,0,7);c.fill();
- for(let i=0;i<90;i++){const x=10+(i*53)%180,y=64+(i*29)%42;if(((x-100)/96)**2+((y-84)/30)**2<1)R(i%3?'#6b4a28':'#c9a56a',x,y,1,1)}
- /* grietas (crecen con la cercanía del terremoto) */
- const cr=[[100,100,70,108],[100,100,150,112],[100,100,96,116],[100,100,40,96],[100,100,170,98],[70,108,50,114],[150,112,178,108]];
- for(let i=0;i<Math.min(cr.length,st+(st>0?1:0));i++){const q=cr[i];c.strokeStyle=O;c.lineWidth=st>=3?2:1;c.beginPath();c.moveTo(q[0],q[1]);c.lineTo((q[0]+q[2])/2+((i*7)%5-2),(q[1]+q[3])/2+2);c.lineTo(q[2],q[3]);c.stroke()}
- /* sombra del casco */
- c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(104,92,70,8,0,0,7);c.fill();
- /* cuna de varadero */
- R(O,22,88,150,4);R(W1,23,88,148,2);R(O,34,82,6,10);R(O,70,82,6,10);R(O,110,82,6,10);R(O,146,82,6,10);
- for(const x of[35,71,111,147]){R(W2,x,82,4,9);R(W4,x+3,82,1,9)}
- /* casco principal */
- PL(O,[[26,44],[30,78],[110,82],[140,72],[158,48],[136,56],[46,52]]);
- PL(W1,[[28,46],[32,76],[110,80],[138,70],[154,50],[136,58],[46,54]]);
- PL(W2,[[28,46],[30,56],[44,60],[46,54],[136,58],[154,50],[150,56],[134,64],[44,66],[30,64]]);
- PL(W3,[[28,46],[46,54],[136,58],[154,50],[136,55],[46,50]]);
- for(let y=62;y<=78;y+=5){c.strokeStyle=W4;c.lineWidth=1;c.beginPath();c.moveTo(33,y);c.lineTo(y>70?112:138-(y-62),y+(y>70?2:0));c.stroke()}
- for(let x=52;x<132;x+=14){R(O,x,64,8,5);R('#ffb347',x+3,66,2,1)}
- for(let x=40;x<136;x+=6)R(W4,x,56,1,1);
- /* castillo de popa */
- R(O,24,30,24,18);R(W2,25,31,22,16);R(W3,25,31,22,2);R(W4,25,38,22,1);R('#ffd666',29,34,3,3);R('#ffd666',36,34,3,3);R('#ffd666',42,34,3,3);R(O,23,28,26,3);R(W1,24,28,24,2);
- /* mástiles, vergas, velas */
- R(O,68,6,4,52);R(W4,69,6,2,52);R(O,106,16,4,42);R(W4,107,16,2,42);
- R(O,50,14,40,3);R(W3,51,14,38,1);R(O,92,24,32,3);R(W3,93,24,30,1);
- PL(S,[[52,17],[88,17],[86,26],[78,24],[70,28],[62,24],[54,26]]);PL(S2,[[52,17],[56,17],[56,25],[54,26]]);R(S2,62,17,1,8);R(S2,76,17,1,8);R(S2,86,17,2,8);
- PL(S,[[94,27],[122,27],[120,34],[112,32],[104,35],[96,33]]);R(S2,104,27,1,7);
- /* jarcia */
- c.strokeStyle='rgba(30,15,8,.8)';c.lineWidth=1;for(const q of[[70,7,30,45],[70,7,100,58],[108,17,100,58],[108,17,150,52],[70,8,108,18]]){c.beginPath();c.moveTo(q[0],q[1]);c.lineTo(q[2],q[3]);c.stroke()}
- /* andamio */
- for(const x of[18,58,98,138]){R(O,x,40,4,50);R(W3,x+1,40,2,50)}
- R(O,16,52,130,4);R(W2,17,52,128,2);R(O,16,70,130,4);R(W2,17,70,128,2);
- for(const [x,y] of[[58,56],[98,56]]){R(O,x+4,y,2,15);R(W3,x+5,y,1,15)}
- /* barco en obra (costillas) */
- R(O,150,88,40,4);for(let i=0;i<7;i++){const x=152+i*5,h=8+Math.round(Math.sin(i/6*Math.PI)*10);R(O,x,88-h,2,h);R(W2,x,88-h,1,h)}R(O,152,86,34,2);R(W3,152,86,34,1);
- /* grúa */
- R(O,6,30,5,58);R(W2,7,30,3,58);R(O,6,30,34,4);R(W2,7,30,32,2);R(O,34,30,3,14);c.strokeStyle=O;c.beginPath();c.moveTo(8,58);c.lineTo(30,32);c.stroke();
- /* pilas de madera, barriles, sacos, ancla */
- for(let i=0;i<4;i++){R(O,164,76-i*5,28,5);R(i%2?W2:W3,165,77-i*5,26,3);R(W4,165,79-i*5,26,1)}
- for(const [x,y] of[[2,84],[10,90],[180,96]]){R(O,x,y,10,10);R(W2,x+1,y+1,8,8);R(W4,x+1,y+3,8,1);R(W4,x+1,y+6,8,1)}
- R(O,28,96,8,6);R('#b8a064',29,97,6,4);R(O,38,98,8,5);R('#b8a064',39,99,6,3);
- c.strokeStyle='#6b6b78';c.lineWidth=2;c.beginPath();c.arc(120,102,5,0,3.14);c.moveTo(120,94);c.lineTo(120,106);c.stroke();R('#6b6b78',116,96,8,2);
- /* carpa del maestro */
- PL(O,[[46,96],[64,76],[84,96]]);PL('#2f6f9a',[[48,95],[64,79],[82,95]]);PL('#d9c08a',[[56,95],[64,84],[72,95]]);R(O,63,76,2,6);
- /* cartel */
- R(O,90,92,52,14);R(W2,91,93,50,12);R(W4,91,100,50,1);c.fillStyle=O;c.font='bold 8px monospace';c.textBaseline='top';c.fillText('ASTILLERO',95,94);R(O,96,105,3,5);R(O,134,105,3,5);
- /* base seca: arena y matas */
- for(const x of[16,88,176])R('#5a6b2a',x,106,3,3);
- return cv}
-function astDraw(g,x,y,now){if(typeof SEA_TS=='undefined')return;const st=astStage();if(!AST_CV||AST_K!=st){AST_CV=astBuild(st);AST_K=st}
- const k=2,bx=Math.round(x-100*k),by=Math.round(y-84*k);const sm=g.imageSmoothingEnabled;g.imageSmoothingEnabled=false;g.drawImage(AST_CV,bx,by,200*k,120*k);
- const u=(a,b,w,h,c)=>{g.fillStyle=c;g.fillRect(bx+a*k,by+b*k,w*k,h*k)};
- /* banderines que ondean y farol que parpadea */
- const w=Math.sin(now*3)*2;u(70,2,10,3,'#2f6f9a');u(80,2+Math.round(w/2),4,3,'#2f6f9a');u(108,12,8,3,'#e0b040');u(116,12+Math.round(w/2),3,3,'#e0b040');
- const fl=.55+.35*Math.sin(now*9)+.1*Math.sin(now*23);g.fillStyle='rgba(255,190,80,'+(0.18*fl).toFixed(2)+')';g.beginPath();g.arc(bx+90*k,by+100*k,26*k*fl,0,7);g.fill();u(88,98,3,4,'#ffd666');
- /* gancho de la grúa */
- const sw=Math.sin(now*1.3)*3;u(35+Math.round(sw/2),44,1,12,'#1c0f08');u(33+Math.round(sw/2),56,5,3,'#6b6b78');
- /* polvo si el temblor se acerca */
- if(st>=2){const n=st>=4?10:st>=3?6:3;for(let i=0;i<n;i++){const ph=(now*.6+i*.37)%1,px=bx+(20+(i*61)%160)*k,py=by+(98-ph*22)*k;g.fillStyle='rgba(216,190,140,'+(0.35*(1-ph)).toFixed(2)+')';g.beginPath();g.arc(px,py,(3+ph*5)*k*.6,0,7);g.fill()}}
- g.imageSmoothingEnabled=sm}
+function HZTABS(on){return '<div class="btt">'+['🏹 Contratos','🎯 Se busca (PvP)','🛠️ Fabricar','📜 Presagios'].filter(Boolean).map((t,i)=>'<button'+(i==on?' class="on"':'')+' data-z="Bv'+i+'">'+t+'</button>').join('')+'</div>'}
+/* v537: el dibujo del pueblo pesquero y el astillero vive en astillero.js (carga perezosa) */
 function astLeft(ms){const m=Math.ceil(ms/6e4);if(m<60)return m+' min';const h=Math.floor(m/60);if(h<24)return h+' h '+(m%60)+' min';return Math.floor(h/24)+' d '+(h%24)+' h'}
 function astHave(sh){const p=astS().p[sh.id];return p?p.h:{}}
 function astPut(id){const sh=SHIPS.find(x=>x.id==id);if(!sh)return;astCheck(0);const a=astS();if(a.s[id]){toast('Ya tienes tu '+sh.n,2500);return}if(P.lv<sh.lv){toast('El '+sh.n+' requiere nivel '+sh.lv,2800);return}const p=a.p[id]||(a.p[id]={h:{},t0:0});if(p.t0>0){toast('La obra del '+sh.n+' ya empezó',2500);return}let tot=0;for(const k in sh.c){const need=sh.c[k]-(p.h[k]|0),take=Math.min(need,P.fd[k]|0);if(take>0){P.fd[k]-=take;P.st.ap=(P.st.ap|0)+take;p.h[k]=(p.h[k]|0)+take;tot+=take}}if(!tot){toast('No tienes materiales que le falten al '+sh.n,3000);return}if(Object.keys(sh.c).every(k=>(p.h[k]|0)>=sh.c[k])){p.t0=Date.now();toast('⚓ ¡Materiales completos! El Astillero empezó tu '+sh.n+': listo en '+astLeft(sh.h*36e5),5000)}else toast('Aportaste '+tot+' materiales al '+sh.n+'. Puedes seguir trayendo más cuando quieras.',3500);try{save()}catch(e){}}
@@ -7872,12 +7821,12 @@ function draw(){
   if(q.k=='l'){g.save();g.translate(x,y);g.rotate(q.a);g.fillStyle='rgba('+(q.rgb||'220,40,40')+','+(.15+.3*pr)+')';g.fillRect(0,-q.w/2,q.len,q.w);g.strokeStyle='rgba(255,90,60,.9)';g.lineWidth=2;g.strokeRect(0,-q.w/2,q.len,q.w);g.restore()}
   else{g.fillStyle='rgba('+(q.rgb||'220,40,40')+','+(.12+.28*pr)+')';g.beginPath();g.arc(x,y,q.r,0,7);g.fill();g.strokeStyle=q.k=='n'?'rgba(255,170,40,.95)':'rgba(255,90,60,.95)';g.lineWidth=3;g.beginPath();g.arc(x,y,q.r*pr,0,7);g.stroke();g.beginPath();g.arc(x,y,q.r,0,7);g.stroke()}}
  for(const id in WG){const w=WG[id];if(w.u==UID||!fresh(w))continue;const x=w.x*T-cx,y=w.y*T-cy;if(x<-60||x>VW+60||y<-60||y>VH+60)continue;g.font='26px serif';g.textAlign='center';g.textBaseline='middle';const shp=SHOP[w.u];g.fillText(shp?'🛒':'🛖',x,y);g.font='bold 10px Georgia,serif';const lb=shp?('🏪 '+String(shp.sh||w.nm).slice(0,20)):((w.st=='s'?'😴 ':w.st=='d'?'☠️ ':'🛡️ ')+w.nm);g.fillStyle='#000';g.fillText(lb,x+1,y-23);g.fillStyle='#fff';g.fillText(lb,x,y-24)}
- for(const l of LM){const x=l.tx*T-cx+16,y=l.ty*T-cy+16;if(l.ast){if(x>-220&&x<VW+220&&y>-140&&y<VH+140)astDraw(g,x,y,now);continue}if(x<-40||x>VW+40||y<-40||y>VH+40)continue;g.font='28px serif';g.textAlign='center';g.textBaseline='middle';g.fillText('🗿',x,y)}
+ for(const l of LM){const x=l.tx*T-cx+16,y=l.ty*T-cy+16;if(l.ast)continue;if(x<-40||x>VW+40||y<-40||y>VH+40)continue;g.font='28px serif';g.textAlign='center';g.textBaseline='middle';g.fillText('🗿',x,y)}
  corpseDraw(cx,cy);try{chDraw(cx,cy,now)}catch(x){}for(const l of LT){if((l.z||'')!==LZ())continue;const x=l.x-cx,y=l.y-cy+Math.sin(now*4+l.x)*2;if(x<-30||x>VW+30||y<-30||y>VH+30)continue;g.font='18px serif';g.textAlign='center';g.textBaseline='middle';
   if(l.ml){g.fillText('🥩',x,y);g.font='bold 10px Georgia,serif';g.lineWidth=3;g.strokeStyle='#000';g.strokeText('x'+l.ml,x,y+13);g.fillStyle='#ffb3a0';g.fillText('x'+l.ml,x,y+13);g.font='18px serif'}
   if(l.gd){g.fillText('💰',x-(l.it?9:0),y);g.font='bold 10px Georgia,serif';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(l.gd,x-(l.it?9:0),y+13);g.fillStyle='#ffd666';g.fillText(l.gd,x-(l.it?9:0),y+13);g.font='18px serif'}
   if(l.it){const im=eqImg(l.it),ix=x+(l.gd?9:0);g.strokeStyle=RC[l.it.r];g.lineWidth=2;g.beginPath();g.arc(ix,y,12,0,7);g.stroke();if(im.complete)g.drawImage(im,ix-9,y-9,18,18)}}
- zzDraw(cx,cy,now);twDraw(cx,cy,now);drgGround(cx,cy,now);try{window.ESN&&ESN.ground(cx,cy,now)}catch(e){}drawVeins(cx,cy,now);try{window.MJC&&MJC.ground&&MJC.ground(cx,cy,now)}catch(e2){}for(const e of ELN()){if(e.dead>0){if(e._al){e._al=0;corpseAdd(e)}continue}e._al=1;if(e.drg)continue;if(e.guard){drawGuard(e,cx,cy,now);continue}if(e.mjb){try{window.MJB&&MJB.draw(e,cx,cy,now)}catch(e2){}continue}if(e.ubs){if(e.ems)emDraw(e,cx,cy,now);else ubDraw(e,cx,cy,now);continue}if(e.boss){drawBoss(e,cx,cy,now);continue}const ex=e.x-cx,ey=e.y-cy;if(ex<-40||ex>VW+40||ey<-40||ey>VH+40)continue;const [k,dr,tn]=e.v?VAR[e.v]:ET[e.ty||0];
+ zzDraw(cx,cy,now);twDraw(cx,cy,now);drgGround(cx,cy,now);try{window.ESN&&ESN.ground(cx,cy,now)}catch(e){}try{window.ASY&&AST&&ASY.ground(cx,cy,now,AST)}catch(e){}drawVeins(cx,cy,now);try{window.MJC&&MJC.ground&&MJC.ground(cx,cy,now)}catch(e2){}for(const e of ELN()){if(e.dead>0){if(e._al){e._al=0;corpseAdd(e)}continue}e._al=1;if(e.drg)continue;if(e.guard){drawGuard(e,cx,cy,now);continue}if(e.mjb){try{window.MJB&&MJB.draw(e,cx,cy,now)}catch(e2){}continue}if(e.ubs){if(e.ems)emDraw(e,cx,cy,now);else ubDraw(e,cx,cy,now);continue}if(e.boss){drawBoss(e,cx,cy,now);continue}const ex=e.x-cx,ey=e.y-cy;if(ex<-40||ex>VW+40||ey<-40||ey>VH+40)continue;const [k,dr,tn]=e.v?VAR[e.v]:ET[e.ty||0];
   if(e._lx!==undefined&&Math.hypot(e.x-e._lx,e.y-e._ly)>.12)e._mt=now;e._lx=e.x;e._ly=e.y;const mvg=e.mov||now-(e._mt||-9)<.18;
   if(mvg&&!e.dir&&e._lx!=null){e.dir='down'}
   const wph=now*(e.sp>70?13:10)+(e.x+e.y)*.05,bob=mvg?-Math.abs(Math.sin(wph))*3.2:Math.sin(now*2+e.x)*.8,swx=mvg?Math.sin(wph)*1.4:0;
@@ -7901,7 +7850,7 @@ function draw(){
   if(RIDE&&M0){wsp('an-'+pty(M0).sp,px,py+4,3,P.face>0,MPH,P.mov)}
   if(C0&&C0.hp>0&&PD.on&&window.PZ&&PZ.own(C0)){PZ.draw(cx,cy,now,C0)}else if(C0&&C0.hp>0&&PD.on){const fly=pty(C0).k=='hawk'||pty(C0).k=='owl',al=fly?(PD.alt==null?26:PD.alt):0,qx=PD.x-cx,qy=PD.y-cy+(fly?0:Math.sin(now*8)*1.5);g.fillStyle='rgba(0,0,0,'+(fly?Math.max(.1,.28-al/160):.25)+')';g.beginPath();g.ellipse(qx,qy+10,fly?Math.max(4,10-al/8):9,fly?3:3,0,0,7);g.fill();wsp('an-'+pty(C0).sp,qx,qy+10-al-(fly?8:0)+(fly?Math.sin(now*14)*1.2:0),2,PD.fl,fly?now*12:(PD.ph||0),fly?1:PD.mvg);}}
  {const dk=(P.dir||'down')+'-'+(P.mov&&!(RIDE&&petM())?SQ[Math.floor(now*8)%4]:1),sk=P.skin&&A['s'+P.skin+P.cls+'-'+dk],yy=py-2-(sk?8:0)-(RIDE&&petM()?18+(P.mov?Math.abs(Math.sin(MPH))*1.4:0):0),bs=!P.skin&&P.bsk&&BSK[P.bsk]&&BSK[P.bsk].c==P.cls&&P.bown.includes(P.bsk),tj=!P.skin&&!bs&&P.tj&&TRJ[P.tj]&&TRJ[P.tj].c==P.cls&&P.bown.includes(P.tj)?TRJ[P.tj]:null;if(tj){tjAura(px,py,tj,now);g.filter=tjF(tj)}const hn=sk?'s'+P.skin+P.cls+'-'+dk:'c'+P.cls+'-'+dk,hnd=!!(HN.on&&!sk&&!bs&&!tj&&!TKC[P.skin]&&hnGet(hn)),hok=HFX.on&&!bs&&!tj&&!TKC[P.skin]&&P.hp>0,ha=hok?hfxAnim(P.mov,P.fx,P.dir||'down',now,0,hnd&&HN.sz==2?1.7:1):null,px2=px+(ha?ha.x:0),yy2=yy+(ha?ha.y:0);if(hok){if(window.SRCHME&&SRCHME())hfxAura(px,py,now,'ch');else if(P.vip>Date.now())hfxAura(px,py,now,'vip');hfxPre(hn,px2,yy2,2,now)}try{if(!(bs&&spBSA(P.bsk,px,yy,2,bsaSt(now))))(TKC[P.skin]?tkSp:(!sk&&!hnd&&czOn(P.cz)?spCZ:sp))(hn,px2,yy2,2)}finally{g.filter='none'}window.__hnOwn=hnd&&HN.sz==2;if(hok&&!(!sk&&!hnd&&czOn(P.cz)))hfxPost(hn,px2,yy2,2,now,P.hit>0)}
- try{window.ESN&&ESN.front(cx,cy,now)}catch(e){}
+ try{window.ESN&&ESN.front(cx,cy,now)}catch(e){}try{window.ASY&&AST&&ASY.front(cx,cy,now,AST)}catch(e){}
  try{if(window.PZ)PZ.draw1(cx,cy,now)}catch(e){}
  if(P.name){const po=window.__hnOwn?-28:0;g.font='bold 11px Georgia,serif';g.textAlign='center';g.textBaseline='middle';if(window.SRCHME&&SRCHME()){g.fillStyle='#000';g.fillText('🏆 Campeón del Coliseo',px+1,py+po-38);g.fillStyle='#ffd666';g.fillText('🏆 Campeón del Coliseo',px,py+po-39)}g.fillStyle='#000';g.fillText(P.name,px+1,py+po-24);g.fillStyle='#fff';g.fillText(P.name,px,py+po-25);{const r=Math.max(0,Math.min(1,P.hp/P.mhp)),bw=36;g.fillStyle='#000';g.fillRect(px-bw/2-1,py+po-38,bw+2,8);g.fillStyle='#3a0d0d';g.fillRect(px-bw/2,py+po-37,bw,6);g.fillStyle=r>.5?'#4cd964':r>.25?'#ffcc33':'#ff4040';g.fillRect(px-bw/2,py+po-37,bw*r,6)}}
  try{if(window.PZ&&PZ.bars)PZ.bars(cx,cy,now,px,py)}catch(e){}
@@ -11964,7 +11913,8 @@ body>#talk{position:fixed!important;z-index:60;right:12px!important;left:auto!im
 </style>
 <script>
 /* v238: SIN app instalable. Se limpia cualquier service worker / caché de versiones anteriores; el juego es solo web. Pantalla completa al primer toque */
-try{if('serviceWorker' in navigator&&navigator.serviceWorker.getRegistrations)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{})}catch(e){}
+/* v537: service worker de caché (sw.js). Si el juego corre como app instalada, descarga en silencio lo que falte una vez por versión. */
+try{if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{const sa=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone;if(sa&&r.active&&localStorage.kv_pre_v!==SR_V){localStorage.kv_pre_v=SR_V;setTimeout(()=>{try{r.active.postMessage({t:'pre'})}catch(e){}},9000)}}).catch(()=>{})}}catch(e){}
 try{if(window.caches&&caches.keys)caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{})}catch(e){}
 (function(){const fs=()=>{const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(f&&!document.fullscreenElement&&!navigator.standalone){try{const p=f.call(d,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{})}catch(e){}}
  try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}};

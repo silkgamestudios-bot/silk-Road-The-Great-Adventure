@@ -831,6 +831,7 @@ P.creditos=()=>head('Créditos','Quién hizo qué')
 
 /* ---------- Novedades (de las notas de cada versión) ---------- */
 NEWS.push(...[
+{v:539,ic:'🌊',c:'mapa1',t:'El mar sube hasta el Astillero',s:'La esquina sureste del mapa 1 es ahora costera. El 21 de julio de 2027 el Gran Temblor hará subir el agua hasta el Astillero del Desierto.'},
 {v:537,ic:'⚓',c:'mapa1',t:'Puertos pesqueros con astillero',s:'Dos aldeas nuevas con su astillero: Puerto Espejismo (desierto, junto a una laguna escondida) y Puerto Escarcha (fiordo nórdico, con muelle sobre el lago). Con aldeanos, botes, redes, humo y presagios. La app instalada ahora abre mucho más rápido.'},
 {v:536,ic:'🌋',c:'mapa1',t:'El Astillero del Desierto',s:'Nuevo lugar al sur-este del mapa, en los Cañones Malditos: Maese Brandr prepara barcos porque se acerca un gran temblor. El Gremio de Cazadores tiene una cadena de Presagios que te lleva hasta allí.'},
 {v:535,ic:'⚓',c:'mapa1',t:'Encargos del Astillero',s:'Nuevos encargos diarios te llevan al Astillero (pestaña de la Herrería): conoce los barcos, aporta materiales y construye el tuyo antes de que se abra el mar el 21 de julio de 2027.'},

@@ -221,7 +221,7 @@ function fx(g,site,cx,cy,now,st){const flame=(x,y,sc,ph)=>{if(typeof drawFlame==
 function gl2(g,x,y,r,rgb,a){g.fillStyle='rgba('+rgb+','+a.toFixed(3)+')';g.beginPath();g.arc(x,y,r,0,7);g.fill()}
 function label(g,site,cx,cy){const x=sx(site,NORD?-9:0,cx),y=sy(site,NORD?-7.4:-8.4,cy);g.save();g.font='bold 15px Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';g.fillText(site.vn,x+1,y+1);g.fillStyle='#ffe9a8';g.fillText(site.vn,x,y);g.font='bold 10px Georgia,serif';g.fillStyle='#000';g.fillText(site.vs,x+1,y+15);g.fillStyle='#fff';g.fillText(site.vs,x,y+14);g.restore()}
 const ST=()=>{try{return typeof astStage=='function'?astStage():0}catch(e){return 0}};
-const order=site=>{const sc=scene(site);if(!sc.o){const core={k:'core',dx:0,dy:0};sc.L.push(core);sc.o=sc.L.slice().sort((a,b)=>base(a)-base(b))}return sc.o};
+const order=site=>{const sc=scene(site);if(!sc.o){const core={k:'core',dx:0,dy:0};sc.L.push(core);if(!NORD&&typeof M!='undefined')sc.L=sc.L.filter(it=>it.k=='core'||it.k=='skiffd'||it.k=='reed'||!(M[Math.round(site.ty+it.dy)]&&M[Math.round(site.ty+it.dy)][Math.round(site.tx+it.dx)]==3));sc.o=sc.L.slice().sort((a,b)=>base(a)-base(b))}return sc.o};
 function inView(site,cx,cy){const x=(site.tx)*T+16-cx,y=site.ty*T+16-cy;return x>-900&&x<VW+900&&y>-700&&y<VH+700}
 function ground(cx,cy,now,site){if(!site||!inView(site,cx,cy))return;const g2=window.g||g;const st=ST();
  /* tierra apisonada bajo el pueblo */

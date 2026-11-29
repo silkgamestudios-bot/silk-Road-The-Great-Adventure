@@ -192,7 +192,7 @@ const match=(d,w)=>!!d&&w.every(x=>x[1]==='=='&&d[x[0]]===x[2]);
 const path=require('path'),zlib=require('zlib'),PUB=path.join(__dirname,'public'),FC={};
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.webp':'image/webp','.mp3':'audio/mpeg','.ogg':'audio/ogg','.woff2':'font/woff2','.gif':'image/gif'};
 /* v404: sitio Karavan Online (kv.css, kv.js, wiki-items.js) · se quitaron los archivos del sitio viejo (site*.js/css, art.js) */
-const RAIZ=new Set(['index.html','play.html','privacidad.html','terminos.html','wiki.html','wiki-data.json','wiki-data.js','wiki-lore.js','wiki-items.js','wiki.js','kv.js','kv.css','sw.js','config.js','claude-shim.js','heroes.js','world-client.js','catalog.js','manifest.webmanifest']);
+const RAIZ=new Set(['index.html','play.html','privacidad.html','terminos.html','wiki.html','wiki-data.json','wiki-data.js','wiki-lore.js','wiki-items.js','wiki.js','kv.js','kv.css','sw.js','config.js','claude-shim.js','heroes.js','world-client.js','catalog.js','manifest.webmanifest','mapa2.js','escenarios.js','astillero.js']);
 const TXT=new Set(['.html','.js','.css','.json','.webmanifest','.svg','.txt']);
 /* v237: diagnóstico en /status: versión del cliente, si los datos están en un disco permanente, cuántos usuarios y personajes hay y cuántos arranques lleva esta carpeta de datos */
 function diskInfo(){const DD=process.env.DATA_DIR||'';let sep=false,mnt=false;try{if(DD){sep=fs.statSync(DD).dev!==fs.statSync(__dirname).dev;try{const R=path.resolve(DD);mnt=fs.readFileSync('/proc/mounts','utf8').split('\n').some(l=>{const q=l.split(' ')[1];return q&&path.resolve(q.replace(/\\040/g,' '))===R})}catch(e){}}}catch(e){}return{set:!!DD,dir:DD||'(sin DATA_DIR)',perm:sep||mnt}}
@@ -201,7 +201,7 @@ function statusText(){const di=diskInfo(),nu=Object.keys(USR).length;let ns=0;tr
  return 'Karavan Online server OK'+(BUILD?' · cliente '+BUILD:'')+(world?' '+JSON.stringify(world.stats()):'')+' · cuentas:'+(AC?'si':'no')+(REQ?' · solo con cuenta':'')+(AC&&AC.mailOn()?' · correo:si':' · correo:no')+(AC&&AC.waOn&&AC.waOn()?' · whatsapp:'+AC.waProv():' · whatsapp:no')
   +'\ndatos: '+di.dir+' → '+(di.perm?'DISCO PERMANENTE (los datos sobreviven a los reinicios)':di.set?'⚠ carpeta normal: NO parece un disco permanente':'⚠ SIN DATA_DIR: los datos se pierden en cada reinicio')
   +'\nusuarios registrados: '+nu+' · personajes guardados: '+ns
-  +'\narranques con estos datos: '+BOOT.n+' (primero: '+fd(BOOT.first)+(BOOT.prev?' · anterior: '+fd(BOOT.prev):'')+')'}
+  +'\nerrores atrapados (el servidor NO se cayó): '+ERRN+(ERRL.length?' · último: '+ERRL[ERRL.length-1].m:'')+'\ncortes de conexión (últimos 80 por código): '+(()=>{const m={};for(const x of CUT)m[x.c]=(m[x.c]||0)+1;return JSON.stringify(m)})()+' · 1006=red del jugador, 4001=cuenta abierta en otro aparato, 4002=mantenimiento, 1013=demasiadas conexiones de una misma red'+'\narranques con estos datos: '+BOOT.n+' (primero: '+fd(BOOT.first)+(BOOT.prev?' · anterior: '+fd(BOOT.prev):'')+')'}
 function serveStatic(q,r){let p;try{p=decodeURIComponent(String(q.url||'/').split('?')[0])}catch(e){return false}
  if(p==='/status'||p==='/health'||(q.method!=='GET'&&q.method!=='HEAD'))return false;if(p.endsWith('/'))p+='index.html';
  let f=path.normalize(path.join(PUB,p));if(f.indexOf(PUB+path.sep)!==0)return false;
@@ -238,9 +238,13 @@ const IPN=new Map();
 /* v237: bitácora de sincronización: en los logs de Render se ve qué personaje entrega y guarda el servidor por cuenta. */
 const sumSv=d=>{try{const o=JSON.parse(d);return o&&o.ch?(String(o.nm||'?').slice(0,16)+' cl'+(o.cl|0)+' nv'+(o.lv|0)):'sin personaje'}catch(e){return '?'}};
 const unm=u=>{try{return (AC&&AC.unameOf(u))||u}catch(e){return u}};const LSI=new Map();
+/* v540: el servidor NO se cae por un error suelto. Antes cualquier excepción no atrapada cerraba el proceso, Render lo reiniciaba y todos los jugadores salían al mismo tiempo ("te saca a cada rato"). Ahora se registra y sigue; si hay una ráfaga de errores (>25 en 1 min) sí se reinicia limpio guardando antes. */
+const CUT=[],ERRL=[];let ERRN=0;
+function srvErr(k,e){try{ERRN++;const t=Date.now();ERRL.push({t,k,m:String((e&&e.stack)||e).split('\n').slice(0,3).join(' | ').slice(0,300)});if(ERRL.length>30)ERRL.shift();console.error('[v540] '+k+': '+((e&&e.stack)||e));const r=ERRL.filter(x=>t-x.t<60000).length;if(r>25){try{save(1)}catch(_){}process.exit(1)}}catch(_){}}
+process.on('uncaughtException',e=>srvErr('uncaught',e));process.on('unhandledRejection',e=>srvErr('rejection',e));
 wss.on('connection',(ws,req)=>{const og=req.headers.origin;if(ORI.length&&og&&!ORI.includes(og)&&og!=='https://'+req.headers.host&&og!=='http://'+req.headers.host){ws.close(1008);return}
- const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();const n0=(IPN.get(ip)||0)+1;if(n0>12){ws.close(1013);return}IPN.set(ip,n0);ws.on('close',()=>{const k=(IPN.get(ip)||1)-1;if(k<=0)IPN.delete(ip);else IPN.set(ip,k)});
- ws.subs={};ws.uid=null;ws.n=0;ws.t=Date.now();ws.isAlive=true;ws.on('pong',()=>ws.isAlive=true);ws.xn=0;ws.xt=Date.now();
+ const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();const n0=(IPN.get(ip)||0)+1;if(n0>60){ws.close(1013);return}IPN.set(ip,n0);ws.on('close',()=>{const k=(IPN.get(ip)||1)-1;if(k<=0)IPN.delete(ip);else IPN.set(ip,k)});
+ ws.subs={};ws.uid=null;ws.n=0;ws.t=Date.now();ws.isAlive=true;ws.miss=0;ws.on('pong',()=>{ws.isAlive=true;ws.miss=0});ws.on('close',(cd)=>{try{CUT.push({t:Date.now(),c:cd,u:ws.uid||'-',ip:ip.slice(-12)});if(CUT.length>80)CUT.shift()}catch(e){}});ws.xn=0;ws.xt=Date.now();
  ws.on('message',raw=>{const now=Date.now();if(now-ws.t>1000){ws.t=now;ws.n=0}if(++ws.n>80)return;let m;try{m=JSON.parse(raw)}catch(e){return}if(!m||typeof m!=='object')return;
   const rep=(o)=>{if(ws.readyState===1)ws.send(JSON.stringify(o))},err=e=>m.rid&&rep({t:'r',rid:m.rid,ok:0,e});
   if(m.t==='hi'){const done=(u0,extra)=>{const u=E.chCur(u0);   /* v381: u = personaje que se juega ahora; u0 = la cuenta */
@@ -316,7 +320,8 @@ setInterval(wsvAll,30000).unref();
 setInterval(()=>{if(!RS_AT)return;const rm=RS_AT-Date.now();
  for(const mn of [10,5,2,1]){if(rm<=mn*60e3&&rm>(mn-1)*60e3-1e4&&!RS_SENT.has(mn)){RS_SENT.add(mn);try{SO.sys('🔄 Reinicio programado del servidor en '+mn+' min. Tu progreso se guarda solo; al volver, la partida sigue donde la dejaste.')}catch(e){}wsvAll()}}
  if(rm<=0){log('[reinicio] reinicio diario programado: guardando y saliendo');try{SO.sys('🔄 Reiniciando el servidor… vuelve en 1 minuto.')}catch(e){}try{save(1)}catch(e){}setTimeout(()=>process.exit(0),1500)}},5000).unref();
-setInterval(()=>{for(const ws of wss.clients){if(!ws.isAlive){ws.terminate();continue}ws.isAlive=false;ws.ping()}},30000);
+/* v540: un pong perdido ya no corta al jugador (redes móviles/celular en segundo plano): se cierra solo tras 3 pings sin respuesta (~90 s) */
+setInterval(()=>{for(const ws of wss.clients){if(!ws.isAlive){ws.miss=(ws.miss|0)+1;if(ws.miss>=3){ws.terminate();continue}}ws.isAlive=false;try{ws.ping()}catch(e){}}},30000);
 /* v230: aviso de mantenimiento con cuenta regresiva para todos los jugadores conectados.
    Abre en el navegador: https://TU-SERVICIO.onrender.com/maint?pw=TU_MASTER_PASSWORD&warn=5&hold=5
    (warn = minutos de aviso antes de sacar a todos, hold = minutos que nadie puede entrar). Cancelar: &cancel=1 */

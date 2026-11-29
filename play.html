@@ -1026,8 +1026,14 @@ C.forEach(c=>{for(let dy=-30;dy<=30;dy++)for(let dx=-34;dx<=34;dx++){const r=M[c
  for(const [fx,fy,fw,fh] of TBL.map(b=>[b[0],b[1],5,3]).concat(TSTALL.map(b=>[b[0],b[1]+1,2,1]),[[0,0,1,1],[-1,-1,1,1],[1,-1,1,1],[0,1,1,1]]))for(let dy=0;dy<fh;dy++)for(let dx=0;dx<fw;dx++){const r=M[c.ty+fy+dy];if(r&&r[c.tx+fx+dx]!==undefined)r[c.tx+fx+dx]=6}});
 const LMN=['Túmulo del Rey Hueco','Piedra de Runas Rotas','Naufragio del Drakkar Negro','Torre de Vigía del Cuervo','Altar de Odín','Cripta de Ymir','Mirador de la Aurora','Fortín del Lobo Gris','Santuario de Freyja','Tumba del Berserker','Árbol Mundo Marchito','Puente de Hielo Roto','Cueva de la Völva','Monolito del Trueno','Campo de los Caídos','Faro del Fin del Mundo','Salón en Ruinas de Hrolf','Fuente de Mimir','Cairn del Navegante','Hoguera de los Skalds','Colmillo de Fenrir','Gruta de la Escarcha Eterna','Trono de Hielo Negro','Estela de Sigurd'];const LM=[];{const P1=['Oasis','Ruinas','Templo','Torre','Altar','Cripta','Mirador','Fortaleza','Santuario','Tumba'],S1=['de la Luna','del Viento','de Jade','del Halcón','de Ceniza','de Sangre','Perdido','Silente','Caído','Olvidado','del Sol','de Hielo'];let tries=0;while(LM.length<24&&tries++<4000){const x=20+Math.floor(R()*(W-40)),y=20+Math.floor(R()*(H-40));if(ncity(x,y,25)||LM.some(l=>Math.hypot(l.tx-x,l.ty-y)<70))continue;const i=LM.length;LM.push({n:W2M?LMN[i%24]:P1[i%10]+' '+S1[(i*5+i%3)%12],tx:x,ty:y})}}
 LM.push(W2M?{n:'Astillero del Fiordo',tx:800,ty:612,ast:1,vn:'Puerto Escarcha',vs:'Varadero y aldea pesquera'}:{n:'Astillero del Desierto',tx:1238,ty:832,ast:1,vn:'Puerto Espejismo',vs:'Astillero y aldea pesquera'});var AST=LM.find(l=>l.ast)||null;if(AST){const x0=AST.tx+(W2M?-26:-14),x1=AST.tx+(W2M?26:30),y0=AST.ty+(W2M?-13:-14),y1=AST.ty+(W2M?22:16);for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const t=M[y][x];if(t==2||t==4||t==5||t==6||t==8||t==9||(!W2M&&t==7&&x>=AST.tx-14&&x<=AST.tx+30&&y>=AST.ty-3&&y<=AST.ty+4&&x>=1225))M[y][x]=0}
- if(W2M){for(let y=AST.ty-20;y<=AST.ty-12;y++)for(let x=AST.tx-1;x<=AST.tx;x++)M[y][x]=1}else{const cx=AST.tx-32,cy=AST.ty;for(let y=cy-17;y<=cy+17;y++)for(let x=cx-19;x<=cx+19;x++){const e=((x-cx)/17)**2+((y-cy)/15)**2+((((x*73856093)^(y*19349663))&7)-3.5)*.012;if(e<1)M[y][x]=3}for(let y=AST.ty;y<=AST.ty+1;y++)for(let x=AST.tx-31;x<=AST.tx-6;x++)M[y][x]=1}}
-if(AST)setTimeout(()=>{try{const sc=document.createElement('script');sc.src='astillero.js?v=538';document.head.appendChild(sc)}catch(e){}},0);
+ if(W2M){for(let y=AST.ty-20;y<=AST.ty-12;y++)for(let x=AST.tx-1;x<=AST.tx;x++)M[y][x]=1}else{/* v539: zona costera. Antes del 21/7/2027: laguna + bahía lejana en la esquina SE (marea baja). Después (o con ?sea=1): el agua sube hasta el astillero. */
+ const SEAON=Date.now()>=Date.UTC(2027,6,21,16)||/[?&]sea=1/.test(location.search),hh=(x,y)=>((((x*73856093)^(y*19349663))&7)-3.5)*.012;
+ const ell=(cx,cy,rx,ry)=>{for(let y=Math.max(3,Math.floor(cy-ry-2));y<=Math.min(H-4,Math.ceil(cy+ry+2));y++)for(let x=Math.max(3,Math.floor(cx-rx-2));x<=Math.min(W-4,Math.ceil(cx+rx+2));x++){if(((x-cx)/rx)**2+((y-cy)/ry)**2+hh(x,y)<1)M[y][x]=3}};
+ ell(AST.tx-32,AST.ty,SEAON?27:17,SEAON?20:15);ell(1397,897,SEAON?170:95,SEAON?80:38);
+ if(SEAON){ell(AST.tx-23,AST.ty+28,20,32);ell(AST.tx+12,AST.ty+49,115,40)}
+ for(let y=AST.ty;y<=AST.ty+1;y++)for(let x=AST.tx-31;x<=AST.tx-6;x++)M[y][x]=1;window.SEA_ON=SEAON}}
+if(AST&&!W2M)setInterval(()=>{try{if(!window.SEA_ON&&Date.now()>=Date.UTC(2027,6,21,16)&&!window.SEA_QK){window.SEA_QK=1;toast('🌋 ¡EL GRAN TEMBLOR! La tierra se parte y el mar sube hacia el Astillero…',9000);let n=0;const q=setInterval(()=>{SHK=Math.max(SHK,14);if(++n>14){clearInterval(q);try{save()}catch(e){}setTimeout(()=>location.reload(),600)}},500)}}catch(e){}},20000);
+if(AST)setTimeout(()=>{try{const sc=document.createElement('script');sc.src='astillero.js?v=542';document.head.appendChild(sc)}catch(e){}},0);
 LM.forEach(l=>{for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const t=M[l.ty+dy][l.tx+dx];if(t==2||t==3)M[l.ty+dy][l.tx+dx]=1}
  let bc=C[0],bd=1e9;C.forEach(c=>{const d=Math.hypot(c.tx-l.tx,c.ty-l.ty);if(d<bd){bd=d;bc=c}});const n=Math.ceil(bd);
  for(let k=0;k<=n;k++){const x=Math.round(l.tx+(bc.tx-l.tx)*k/n),y=Math.round(l.ty+(bc.ty-l.ty)*k/n);const t=M[y][x];if(t==2||t==3)M[y][x]=1}});
@@ -2311,6 +2317,9 @@ function mspd(){const m=RIDE?petM():null;if(!m)return 1;let v=(1+(pty(m).spd-1)*
 function mcargo(){const m=RIDE?petM():null;return (m&&pty(m).cargo||0)+(m&&window.PZ?PZ.cargo(m):0)}
 function mountAbs(dm){dm*=(P.b.df>0?.65:1)*(P.bx[2]>0?.5:1)*(CLS[P.cls|0].df||1)*(1-.003*(P.sx[1]-1)*99/(SKM-1));const m=RIDE?petM():null;if(m&&m.hp>0){const a=dm*.3;m.hp-=a*(window.PZ?PZ.mx(m,'dr'):1);if(m.hp<=0){RIDE=0;m.hp=0;MD.on=0;toast('💔 '+m.nm+' cayó herido: llévalo al Establo',3500)}return dm-a}return dm}
 const myMo=()=>{try{const m=RIDE?petM():null;return m&&m.hp>0?String(pty(m).sp||'').replace(/[^\w-]/g,'').slice(0,16):''}catch(e){return ''}};
+/* v542: mascota que te sigue y montura bajada, visibles para los demás jugadores */
+const myCp=()=>{try{const c=petC();return c&&c.hp>0&&PD.on?String(pty(c).sp||'').replace(/[^\w-]/g,'').slice(0,16):''}catch(e){return ''}};
+const myCm=()=>{try{const m=petM();return m&&m.hp>0&&!RIDE&&MD.on?String(pty(m).sp||'').replace(/[^\w-]/g,'').slice(0,16):''}catch(e){return ''}};
 function mntOth(mo,x,y,dr,mv,ph){try{wsp('an-'+mo,x,y+4,3,dr=='right',(performance.now()/1000)*5+ph,mv?1:0);return 18+(mv?Math.abs(Math.sin(performance.now()/160+ph))*1.4:0)}catch(e){return 0}}
 function mountToggle(){if(modal)return;if(INT.on){toast('🐴 No puedes montar dentro de un edificio',1800);return}const m=petM();if(!m)return;
  if(RIDE){RIDE=0;MD.x=P.x;MD.y=P.y+8;MD.on=1;toast('Bajaste de '+m.nm+': te seguirá',2200);return}
@@ -6145,14 +6154,14 @@ const chUn=()=>Object.values(CHT.s.dm||{}).reduce((a,d)=>a+(d.un|0),0)+((CHT.s.r
 const chNm=(u,n,gt)=>'<b class="chn" data-u="'+hx(u)+'" data-n="'+hx(n)+'">'+(gt?'<i>['+hx(gt)+']</i> ':'')+hx(n)+'</b>';
 const chTime=t=>{const d=new Date(t||Date.now());return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
 /* ===== v154: versión, conectados, reinicio y actualización suave ===== */
-const SR_V='sr-v538';let UPD=null,RSN=0;
+const SR_V='sr-v542';function srWhy(w){try{localStorage.setItem('sr_why',JSON.stringify({w:w,t:Date.now(),v:SR_V}))}catch(e){}}setTimeout(()=>{try{const q=JSON.parse(localStorage.getItem('sr_why')||'null');if(q&&Date.now()-q.t<120000){localStorage.removeItem('sr_why');toast('ℹ️ El juego se recargó por: '+q.w+'. Si te pasa seguido, mándale a Maic esta frase.',9000)}}catch(e){}},4000);let UPD=null,RSN=0;
 /* v438 *//* v438: ACTUALIZACIÓN SEGURA. Un celular con versión vieja jugaba para siempre en modo local (sin ver a sus compañeros ni los mismos enemigos) porque el aviso se quitó en v360 y la actualización quedaba en «nunca».
    Ahora: aviso visible y se actualiza solo cuando no hay pelea (máx. 2 intentos cada 10 min para no caer en bucles). */
 const UPDV={w:0,tries(){try{return JSON.parse(localStorage.getItem('sr_updh')||'[]').filter(t=>Date.now()-t<6e5).length}catch(e){return 0}},
  safe(){try{if(typeof KZ!=='undefined'&&KZ.on)return false;if(DG&&DG.f)return false;for(const e of NR){if(e.dead>0)continue;if((e.ch>0||e.hp<e.mx)&&Math.abs(e.x-P.x)<450&&Math.abs(e.y-P.y)<450)return false}return true}catch(e){return true}},
  found(v){if(!UPD||this.tries()>=2)return;UPD.at=Date.now()+90000;toast('🔄 Hay una versión nueva del juego. Se actualizará sola en 1–2 minutos, cuando no estés peleando (tu progreso se guarda). En grupo todos necesitan la MISMA versión para ver los mismos enemigos.',9000)},
  wbad(){if(this.w||this.tries()>=2)return;this.w=1;if(!UPD)UPD={at:Infinity,v:'?'};UPD.at=Math.min(UPD.at,Date.now()+60000);toast('⚠️ Tu juego es de otra versión que el servidor: no verás a tus compañeros ni los mismos enemigos. Se actualiza solo en 1 minuto (se guarda tu progreso).',9000)}};
-function updGo(){try{save()}catch(e){}try{const a=JSON.parse(localStorage.getItem('sr_updh')||'[]').filter(t=>Date.now()-t<6e5);a.push(Date.now());localStorage.setItem('sr_updh',JSON.stringify(a))}catch(e){}
+function updGo(){srWhy('versión nueva del juego ('+(UPD&&UPD.v)+')');try{save()}catch(e){}try{const a=JSON.parse(localStorage.getItem('sr_updh')||'[]').filter(t=>Date.now()-t<6e5);a.push(Date.now());localStorage.setItem('sr_updh',JSON.stringify(a))}catch(e){}
  /* v236: desregistra el service worker, borra cachés y recarga con un parámetro nuevo para saltarse cualquier copia vieja (en celulares a veces "no pasaba nada") */
  let done=0;const go=()=>{if(done)return;done=1;try{const u=new URL(location.href);u.searchParams.set('r',String(Date.now()));location.replace(u.toString())}catch(e){location.reload()}};
  try{const t=[];if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)t.push(navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))));if(window.caches)t.push(caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))));Promise.all(t).then(go,go)}catch(e){go()}setTimeout(go,2500)}
@@ -8093,7 +8102,7 @@ let HUDT=0,SAVT=0;
 const SRERR={n:0,last:'',seen:{}};window.SRERR=SRERR;
 let DRERR=0;
 /* v453: si dibujar falla sin parar (~0,5 s), el juego se autorrepara: vuelo apagado, vuelve a la ciudad más cercana y recarga una sola vez */
-function loopHeal(){try{if(sessionStorage.getItem('sr_heal')>Date.now()-60000)return;sessionStorage.setItem('sr_heal',Date.now())}catch(_){}try{FLY.on=0}catch(_){}try{const c=scNearCity(P.x,P.y);P.x=c.tx*T+16;P.y=(c.ty+3)*T+16;P.hp=Math.max(1,P.hp||1)}catch(_){}try{save()}catch(_){}setTimeout(()=>location.reload(),300)}
+function loopHeal(){try{if(sessionStorage.getItem('sr_heal')>Date.now()-60000)return;sessionStorage.setItem('sr_heal',Date.now())}catch(_){}try{FLY.on=0}catch(_){}try{const c=scNearCity(P.x,P.y);P.x=c.tx*T+16;P.y=(c.ty+3)*T+16;P.hp=Math.max(1,P.hp||1)}catch(_){}try{save()}catch(_){}srWhy('el dibujo del juego falló 30 veces seguidas (se auto-reparó)');setTimeout(()=>location.reload(),300)}
 /* v464: GUARDIA ANTI PANTALLA NEGRA (cuenta GM y todos). Cada 2 s: 1) si estas dentro de roca/fuera del mapa te saca a la ciudad, 2) si el lienzo lleva ~6 s totalmente negro se auto-rescata (ciudad + recarga) y, si persiste, tambien limpia los trucos de GM (vuelo, estacion, evento). */
 function srCity(){try{FLY.on=0}catch(_){}const c=scNearCity(isFinite(P.x)?P.x:0,isFinite(P.y)?P.y:0);P.x=c.tx*T+16;P.y=(c.ty+3)*T+16;if(!isFinite(P.hp)||P.hp<1)P.hp=Math.max(1,P.mhp||100)}
 function srInside(){return !!(DG.f||UW.on||INT.on||UG.on)}
@@ -8124,8 +8133,8 @@ var NOCON=0;
  setInterval(()=>{try{if(DEV)return;const need=!!((window.SR_CFG&&(SR_CFG.accounts||SR_CFG.googleClientId))&&P&&P.chosen);
   if(!need){off=0;NOCON=0;if(box)box.style.display='none';return}
   if(ONL()){off=0;if(NOCON){NOCON=0;if(box)box.style.display='none'}return}
-  off++;if(off>=4){NOCON=1;show(Math.max(0,60-off))}
-  if(off>=60){try{save()}catch(e){}location.reload()}}catch(e){}},1000)})();
+  off++;if(off>=4){NOCON=1;show(Math.max(0,150-off))}
+  if(off>=150){try{save()}catch(e){}srWhy('sin conexión con el servidor más de 2 minutos');location.reload()}}catch(e){}},1000)})();
 
 
 /* ===== TITLE / BRAND INTRO ===== */
@@ -8801,7 +8810,7 @@ let VBT=null;function vbAtlas(){if(!W2M)return VBA;if(VBT)return VBT;const c=doc
 function vbSpr(i,x,y,dw,mh){const p=VBP[i];if(!p||!VBA.complete||!VBA.naturalWidth)return null;let s=dw/p[2];if(mh&&p[3]*s>mh)s=mh/p[3];const w=p[2]*s,h=p[3]*s;g.imageSmoothingEnabled=false;g.drawImage(vbAtlas(),p[0],p[1],p[2],p[3],Math.round(x-w/2),Math.round(y-h),Math.round(w),Math.round(h));return[w,h]}
 function vbHouse(sx,sy,w,h,name,ic,k){let i=VBK[k];if(k=='home')i=VBH[(VBI*7+3)%VBH.length];if(i==null||!VBA.complete||!VBA.naturalWidth)return false;
  const cx=sx+w/2,by=sy+h+4;g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(cx,by-4,w*.55,9,0,0,7);g.fill();
- const r=vbSpr(i,cx,by,w-2,Math.max(h+34,w*1.15));if(!r)return false;if(W2M&&k=='home'){const cs=['#a83228','#d9a441','#2f5d8a','#e8e0cf'];for(const s of [-1,1]){const sx2=cx+s*r[0]*.44,sy2=by-26;g.fillStyle='#3a2616';g.beginPath();g.arc(sx2,sy2,8,0,7);g.fill();g.fillStyle=cs[(VBI+(s>0?1:0))%4];g.beginPath();g.arc(sx2,sy2,6.5,0,7);g.fill();g.fillStyle='#e8e0cf';g.fillRect(sx2-.8,sy2-6.5,1.6,13);g.fillRect(sx2-6.5,sy2-.8,13,1.6);g.fillStyle='#8c8c97';g.beginPath();g.arc(sx2,sy2,2.2,0,7);g.fill()}}return true}
+ const r=vbSpr(i,cx,by,w-2,Math.max(h+34,w*1.15));if(!r)return false;if(name&&k!='home')hSign(sx,by-r[1]+6,w,name,ic);if(W2M&&k=='home'){const cs=['#a83228','#d9a441','#2f5d8a','#e8e0cf'];for(const s of [-1,1]){const sx2=cx+s*r[0]*.44,sy2=by-26;g.fillStyle='#3a2616';g.beginPath();g.arc(sx2,sy2,8,0,7);g.fill();g.fillStyle=cs[(VBI+(s>0?1:0))%4];g.beginPath();g.arc(sx2,sy2,6.5,0,7);g.fill();g.fillStyle='#e8e0cf';g.fillRect(sx2-.8,sy2-6.5,1.6,13);g.fillRect(sx2-6.5,sy2-.8,13,1.6);g.fillStyle='#8c8c97';g.beginPath();g.arc(sx2,sy2,2.2,0,7);g.fill()}}return true}
 /* ---------- interior de las casas ---------- */
 function homeBg(th){const c=document.createElement('canvas');c.width=192;c.height=144;const x=c.getContext('2d'),R=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
  const P=[{w:'#8a5a3a',w2:'#6e4529',f:'#b98856',f2:'#a47745',a:'#c23b2e'},{w:'#c9a77a',w2:'#a88a60',f:'#d8bf94',f2:'#c4a97b',a:'#3a8f8f'},{w:'#3d6f8f',w2:'#2d5570',f:'#c8b48c',f2:'#b49e76',a:'#d4af37'},{w:'#d9d2c3',w2:'#b9b0a0',f:'#e8e1d3',f2:'#d3cbbb',a:'#4a6fa5'},{w:'#6b3a2a',w2:'#4e2a1e',f:'#9b6f45',f2:'#865f3b',a:'#d9a441'}][th%5];
@@ -11914,7 +11923,7 @@ body>#talk{position:fixed!important;z-index:60;right:12px!important;left:auto!im
 <script>
 /* v238: SIN app instalable. Se limpia cualquier service worker / caché de versiones anteriores; el juego es solo web. Pantalla completa al primer toque */
 /* v537: service worker de caché (sw.js). Si el juego corre como app instalada, descarga en silencio lo que falte una vez por versión. */
-try{if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{const sa=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone;if(sa&&r.active&&localStorage.kv_pre_v!==SR_V){localStorage.kv_pre_v=SR_V;setTimeout(()=>{try{r.active.postMessage({t:'pre'})}catch(e){}},9000)}}).catch(()=>{})}}catch(e){}
+try{if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{const sa=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone;const cn=navigator.connection||{};if(sa&&r.active&&localStorage.kv_pre_v!==SR_V&&!cn.saveData&&cn.type!=='cellular'&&!/^(slow-2g|2g|3g)$/.test(cn.effectiveType||'')){localStorage.kv_pre_v=SR_V;setTimeout(()=>{try{r.active.postMessage({t:'pre'})}catch(e){}},150000)}}).catch(()=>{})}}catch(e){}
 try{if(window.caches&&caches.keys)caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{})}catch(e){}
 (function(){const fs=()=>{const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(f&&!document.fullscreenElement&&!navigator.standalone){try{const p=f.call(d,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{})}catch(e){}}
  try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}};

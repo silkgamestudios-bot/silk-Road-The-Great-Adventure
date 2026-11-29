@@ -1034,7 +1034,7 @@ var AST=LM.find(l=>l.ast)||null;/* v544: el tallado del astillero se aplica DESP
  if(SEAON){ell(AST.tx-23,AST.ty+28,20,32);ell(AST.tx+12,AST.ty+49,115,40)}
  for(let y=AST.ty;y<=AST.ty+1;y++)for(let x=AST.tx-31;x<=AST.tx-6;x++)M[y][x]=1;window.SEA_ON=SEAON}};
 if(AST&&!W2M)setInterval(()=>{try{if(!window.SEA_ON&&Date.now()>=Date.UTC(2027,6,21,16)&&!window.SEA_QK){window.SEA_QK=1;toast('🌋 ¡EL GRAN TEMBLOR! La tierra se parte y el mar sube hacia el Astillero…',9000);let n=0;const q=setInterval(()=>{SHK=Math.max(SHK,14);if(++n>14){clearInterval(q);try{save()}catch(e){}setTimeout(()=>location.reload(),600)}},500)}}catch(e){}},20000);
-if(AST)setTimeout(()=>{try{const sc=document.createElement('script');sc.src='astillero.js?v=544';document.head.appendChild(sc)}catch(e){}},0);
+if(AST)setTimeout(()=>{try{const sc=document.createElement('script');sc.src='astillero.js?v=546';document.head.appendChild(sc)}catch(e){}},0);
 LM.forEach(l=>{for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const t=M[l.ty+dy][l.tx+dx];if(t==2||t==3)M[l.ty+dy][l.tx+dx]=1}
  let bc=C[0],bd=1e9;C.forEach(c=>{const d=Math.hypot(c.tx-l.tx,c.ty-l.ty);if(d<bd){bd=d;bc=c}});const n=Math.ceil(bd);
  for(let k=0;k<=n;k++){const x=Math.round(l.tx+(bc.tx-l.tx)*k/n),y=Math.round(l.ty+(bc.ty-l.ty)*k/n);const t=M[y][x];if(t==2||t==3)M[y][x]=1}});
@@ -3717,7 +3717,7 @@ function stableBase(c,bx,by,ci,now){const x0=bx+CORRAL.x0*T-6,y0=by+CORRAL.y0*T-
  /* entrada (hueco en el vallado inferior) */
  g.fillStyle='#4a3018';g.fillRect(x0+w*.36,y1-3,w*.28,6);g.fillStyle='rgba(255,230,160,.18)';g.fillRect(x0+w*.36,y1-3,w*.28,6)}
 function stableCages(bx,by,now){const sl=stableSlots();
- SLOTS.forEach((sp0,i)=>{const o=sl[i],x=bx+sp0[0]*T,y=by+sp0[1]*T,cw=16,ct=-25,cb=12;
+ SLOTS.forEach((sp0,i)=>{const o=sl[i],x=bx+sp0[0]*T,y=by+sp0[1]*T,cw=16,ct=-25,cb=12;if(x<-50||x>VW+50||y<-60||y>VH+60)return;
   g.save();if(!o)g.globalAlpha=.4;
   g.fillStyle='rgba(20,12,6,.38)';g.fillRect(x-cw,y+ct,cw*2,cb-ct);
   if(o){const ph=i*1.7,ax=Math.sin(now*.7+ph)*5,mv=Math.abs(Math.cos(now*.7+ph))>.28,flp=Math.cos(now*.7+ph)<0,hop=(Math.sin(now*3.1+ph)>.96)?-3:0;
@@ -3853,9 +3853,9 @@ function drawTown(c,bx,by,now){const ci=C.indexOf(c);
  fountain(bx+16,by+16,ci,now);
  stableBase(c,bx,by,ci,now);
  ringDraw(c,bx,by,ci,now);
- STALLS.forEach((st,k)=>stall(bx+st[0]*T,by+st[1]*T,ci,k));vendDraw(bx,by,ci,now);
+ STALLS.forEach((st,k)=>{const sx=bx+st[0]*T,sy=by+st[1]*T;if(sx>-130&&sx<VW+130&&sy>-130&&sy<VH+130)stall(sx,sy,ci,k)});vendDraw(bx,by,ci,now);
  wsp('an-camel',bx-3.4*T,by+.9*T,2,false,0,0);wsp('an-camel',bx-1.2*T,by+5.4*T,2,true,1,0);
- for(const [lx,ly] of TLAMP){lamp(bx+lx*T+16,by+ly*T+16,now,CT_TH[ci%12].lc);if(0){const fx=bx+lx*T+17,fy=by+ly*T-6,fc=CT_TH[ci%12].r[0],sw=Math.sin(now*2+lx)*2;g.fillStyle=fc;g.beginPath();g.moveTo(fx,fy);g.lineTo(fx+11,fy+2+sw);g.lineTo(fx+9,fy+7+sw);g.lineTo(fx,fy+9);g.fill();g.fillStyle=CT_TH[ci%12].r[1];g.fillRect(fx+2,fy+3,5,2)}}{const TH=CT_TH[ci%12];let bi=0;CURCI=ci;for(const b of BLD){if(b.k=='ig'){church(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,now);continue}if(b.k=='ck'){cookTent(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,now);continue}if(b.k=='gk'){gemTent(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,now);continue}if(b.k=='sd'){sedaTent(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,now);continue}if(b.k=='dp'){warehouseTent(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,now);continue}house(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,TH.r[bi++%TH.r.length],TH.w,b.n,b.ic,b.k)}CURCI=null}
+ for(const [lx,ly] of TLAMP){{const qx=bx+lx*T+16,qy=by+ly*T+16;if(qx<-90||qx>VW+90||qy<-60||qy>VH+130)continue}lamp(bx+lx*T+16,by+ly*T+16,now,CT_TH[ci%12].lc);if(0){const fx=bx+lx*T+17,fy=by+ly*T-6,fc=CT_TH[ci%12].r[0],sw=Math.sin(now*2+lx)*2;g.fillStyle=fc;g.beginPath();g.moveTo(fx,fy);g.lineTo(fx+11,fy+2+sw);g.lineTo(fx+9,fy+7+sw);g.lineTo(fx,fy+9);g.fill();g.fillStyle=CT_TH[ci%12].r[1];g.fillRect(fx+2,fy+3,5,2)}}{const TH=CT_TH[ci%12];let bi=0;CURCI=ci;for(const b of BLD){if(b.k=='ig'){church(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,now);continue}if(b.k=='ck'){cookTent(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,now);continue}if(b.k=='gk'){gemTent(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,now);continue}if(b.k=='sd'){sedaTent(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,now);continue}if(b.k=='dp'){warehouseTent(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,now);continue}house(bx+b.fx*T,by+b.fy*T,b.fw*T,b.fh*T,TH.r[bi++%TH.r.length],TH.w,b.n,b.ic,b.k)}CURCI=null}
  festive(c,bx,by,ci,now);townEv(c,bx,by,now);townWx(c,bx,by,now);
  stableCages(bx,by,now);
  for(const [ox,oy,n] of PROPS)sp(n,bx+ox*T+16,by+oy*T+16,2);
@@ -6154,7 +6154,7 @@ const chUn=()=>Object.values(CHT.s.dm||{}).reduce((a,d)=>a+(d.un|0),0)+((CHT.s.r
 const chNm=(u,n,gt)=>'<b class="chn" data-u="'+hx(u)+'" data-n="'+hx(n)+'">'+(gt?'<i>['+hx(gt)+']</i> ':'')+hx(n)+'</b>';
 const chTime=t=>{const d=new Date(t||Date.now());return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
 /* ===== v154: versión, conectados, reinicio y actualización suave ===== */
-const SR_V='sr-v544';function srWhy(w){try{localStorage.setItem('sr_why',JSON.stringify({w:w,t:Date.now(),v:SR_V}))}catch(e){}}setTimeout(()=>{try{const q=JSON.parse(localStorage.getItem('sr_why')||'null');if(q&&Date.now()-q.t<120000){localStorage.removeItem('sr_why');toast('ℹ️ El juego se recargó por: '+q.w+'. Si te pasa seguido, mándale a Maic esta frase.',9000)}}catch(e){}},4000);let UPD=null,RSN=0;
+const SR_V='sr-v546';function srWhy(w){try{localStorage.setItem('sr_why',JSON.stringify({w:w,t:Date.now(),v:SR_V}))}catch(e){}}setTimeout(()=>{try{const q=JSON.parse(localStorage.getItem('sr_why')||'null');if(q&&Date.now()-q.t<120000){localStorage.removeItem('sr_why');toast('ℹ️ El juego se recargó por: '+q.w+'. Si te pasa seguido, mándale a Maic esta frase.',9000)}}catch(e){}},4000);let UPD=null,RSN=0;
 /* v438 *//* v438: ACTUALIZACIÓN SEGURA. Un celular con versión vieja jugaba para siempre en modo local (sin ver a sus compañeros ni los mismos enemigos) porque el aviso se quitó en v360 y la actualización quedaba en «nunca».
    Ahora: aviso visible y se actualiza solo cuando no hay pelea (máx. 2 intentos cada 10 min para no caer en bucles). */
 const UPDV={w:0,tries(){try{return JSON.parse(localStorage.getItem('sr_updh')||'[]').filter(t=>Date.now()-t<6e5).length}catch(e){return 0}},
@@ -8102,7 +8102,7 @@ let HUDT=0,SAVT=0;
 const SRERR={n:0,last:'',seen:{}};window.SRERR=SRERR;
 let DRERR=0;
 /* v453: si dibujar falla sin parar (~0,5 s), el juego se autorrepara: vuelo apagado, vuelve a la ciudad más cercana y recarga una sola vez */
-function loopHeal(){try{if(sessionStorage.getItem('sr_heal')>Date.now()-60000)return;sessionStorage.setItem('sr_heal',Date.now())}catch(_){}try{FLY.on=0}catch(_){}try{const c=scNearCity(P.x,P.y);P.x=c.tx*T+16;P.y=(c.ty+3)*T+16;P.hp=Math.max(1,P.hp||1)}catch(_){}try{save()}catch(_){}srWhy('el dibujo del juego falló 30 veces seguidas (se auto-reparó)');setTimeout(()=>location.reload(),300)}
+function loopHeal(){try{if(sessionStorage.getItem('sr_heal')>Date.now()-60000)return;sessionStorage.setItem('sr_heal',Date.now())}catch(_){}try{FLY.on=0}catch(_){}try{const c=scNearCity(P.x,P.y);P.x=c.tx*T+16;P.y=(c.ty+3)*T+16;P.hp=Math.max(1,P.hp||1)}catch(_){}try{save()}catch(_){}srWhy('el dibujo falló 30 veces: '+String(SRERR.last||'?').slice(0,160));setTimeout(()=>location.reload(),300)}
 /* v464: GUARDIA ANTI PANTALLA NEGRA (cuenta GM y todos). Cada 2 s: 1) si estas dentro de roca/fuera del mapa te saca a la ciudad, 2) si el lienzo lleva ~6 s totalmente negro se auto-rescata (ciudad + recarga) y, si persiste, tambien limpia los trucos de GM (vuelo, estacion, evento). */
 function srCity(){try{FLY.on=0}catch(_){}const c=scNearCity(isFinite(P.x)?P.x:0,isFinite(P.y)?P.y:0);P.x=c.tx*T+16;P.y=(c.ty+3)*T+16;if(!isFinite(P.hp)||P.hp<1)P.hp=Math.max(1,P.mhp||100)}
 function srInside(){return !!(DG.f||UW.on||INT.on||UG.on)}

@@ -1,3 +1,7 @@
+v543 · DIAGNÓSTICO (no cambia la jugabilidad). Archivo nuevo diag.js: anota errores, cortes de conexión, estado de la carga (3/8/15/25/40 s) y quién pide recargar el juego.
+- Tras una recarga, arriba aparece un cuadro con las últimas líneas del registro y el botón «Copiar todo» (se cierra solo a los 45 s).
+- srWhy y la discrepancia de mundo (world-client.js) también quedan anotadas. Hay que subir TODOS los archivos juntos.
+
 CAMBIOS RECIENTES (v519 - v529)
 
 v519 · Mercado del pueblo: vender mascotas, monturas y objetos por gemas

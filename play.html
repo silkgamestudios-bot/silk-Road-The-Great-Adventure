@@ -551,7 +551,7 @@ body.uedit #u1.drag,body.uedit #u2.drag,body.uedit #u3.drag{animation:none;trans
 #tlg h1.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0;padding:0;border:0}
 #ttl.hw #tlg img.klg{filter:drop-shadow(0 8px 16px #000c) drop-shadow(0 0 24px rgba(255,106,0,.7)) hue-rotate(-12deg)}
 @media (prefers-reduced-motion:reduce){#tlg img.klg{animation:none}}
-</style><script src="config.js"></script><script src="claude-shim.js"></script><style>
+</style><script src="diag.js"></script><script src="config.js"></script><script src="claude-shim.js"></script><style>
 /* ===== KARAVAN ONLINE HUD AZUL ÉPICO · integración visual ===== */
 :root{--bg:#061321;--fg:#e6f3ff;--panel:#082444;--ac:#00aaff;--bt:#0b3158;--glass:rgba(3,18,35,.94);--glow:0 0 14px #00aaff55}
 :root[data-theme="light"]{--bg:#061321;--fg:#e6f3ff;--panel:#082444;--ac:#00aaff;--bt:#0b3158}
@@ -6154,7 +6154,7 @@ const chUn=()=>Object.values(CHT.s.dm||{}).reduce((a,d)=>a+(d.un|0),0)+((CHT.s.r
 const chNm=(u,n,gt)=>'<b class="chn" data-u="'+hx(u)+'" data-n="'+hx(n)+'">'+(gt?'<i>['+hx(gt)+']</i> ':'')+hx(n)+'</b>';
 const chTime=t=>{const d=new Date(t||Date.now());return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
 /* ===== v154: versión, conectados, reinicio y actualización suave ===== */
-const SR_V='sr-v542';function srWhy(w){try{localStorage.setItem('sr_why',JSON.stringify({w:w,t:Date.now(),v:SR_V}))}catch(e){}}setTimeout(()=>{try{const q=JSON.parse(localStorage.getItem('sr_why')||'null');if(q&&Date.now()-q.t<120000){localStorage.removeItem('sr_why');toast('ℹ️ El juego se recargó por: '+q.w+'. Si te pasa seguido, mándale a Maic esta frase.',9000)}}catch(e){}},4000);let UPD=null,RSN=0;
+const SR_V='sr-v543';function srWhy(w){try{window.SRD&&SRD('MOTIVO '+w)}catch(e){}try{localStorage.setItem('sr_why',JSON.stringify({w:w,t:Date.now(),v:SR_V}))}catch(e){}}setTimeout(()=>{try{const q=JSON.parse(localStorage.getItem('sr_why')||'null');if(q&&Date.now()-q.t<120000){localStorage.removeItem('sr_why');toast('ℹ️ El juego se recargó por: '+q.w+'. Si te pasa seguido, mándale a Maic esta frase.',9000)}}catch(e){}},4000);let UPD=null,RSN=0;
 /* v438 *//* v438: ACTUALIZACIÓN SEGURA. Un celular con versión vieja jugaba para siempre en modo local (sin ver a sus compañeros ni los mismos enemigos) porque el aviso se quitó en v360 y la actualización quedaba en «nunca».
    Ahora: aviso visible y se actualiza solo cuando no hay pelea (máx. 2 intentos cada 10 min para no caer en bucles). */
 const UPDV={w:0,tries(){try{return JSON.parse(localStorage.getItem('sr_updh')||'[]').filter(t=>Date.now()-t<6e5).length}catch(e){return 0}},

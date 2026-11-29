@@ -1034,7 +1034,7 @@ var AST=LM.find(l=>l.ast)||null;/* v544: el tallado del astillero se aplica DESP
  if(SEAON){ell(AST.tx-23,AST.ty+28,20,32);ell(AST.tx+12,AST.ty+49,115,40)}
  for(let y=AST.ty;y<=AST.ty+1;y++)for(let x=AST.tx-31;x<=AST.tx-6;x++)M[y][x]=1;window.SEA_ON=SEAON}};
 if(AST&&!W2M)setInterval(()=>{try{if(!window.SEA_ON&&Date.now()>=Date.UTC(2027,6,21,16)&&!window.SEA_QK){window.SEA_QK=1;toast('🌋 ¡EL GRAN TEMBLOR! La tierra se parte y el mar sube hacia el Astillero…',9000);let n=0;const q=setInterval(()=>{SHK=Math.max(SHK,14);if(++n>14){clearInterval(q);try{save()}catch(e){}setTimeout(()=>location.reload(),600)}},500)}}catch(e){}},20000);
-if(AST)setTimeout(()=>{try{const sc=document.createElement('script');sc.src='astillero.js?v=546';document.head.appendChild(sc)}catch(e){}},0);
+if(AST)setTimeout(()=>{try{const sc=document.createElement('script');sc.src='astillero.js?v=547';document.head.appendChild(sc)}catch(e){}},0);
 LM.forEach(l=>{for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const t=M[l.ty+dy][l.tx+dx];if(t==2||t==3)M[l.ty+dy][l.tx+dx]=1}
  let bc=C[0],bd=1e9;C.forEach(c=>{const d=Math.hypot(c.tx-l.tx,c.ty-l.ty);if(d<bd){bd=d;bc=c}});const n=Math.ceil(bd);
  for(let k=0;k<=n;k++){const x=Math.round(l.tx+(bc.tx-l.tx)*k/n),y=Math.round(l.ty+(bc.ty-l.ty)*k/n);const t=M[y][x];if(t==2||t==3)M[y][x]=1}});
@@ -1270,6 +1270,16 @@ for(let k=0,tr=0;k<60&&tr<8000;tr++){const tx=12+Math.floor(R()*(W-24)),ty=12+Ma
   const n=3+Math.floor(r2()*3),pk={al:0,big:0};made++;
   for(let j=0;j<n;j++){const e={pk};placeE(e,tx+Math.round((r2()-.5)*6),ty+Math.round((r2()-.5)*6),0);const r=r2();if(r<.2)applyVar(e,'jackal');else if(r<.32)applyVar(e,'rdog');else if(r<.38)applyVar(e,'bat');
    const lv=1+Math.floor(r2()*4);e.nv=lv;e.nvz=1;e.mx=e.hp=Math.round(e.mx*HM[lv-1]);if(!blk(e.hx,e.hy,9))E.push(e)}}}
+/* v547: BLINDAJE DEL DIBUJO. En algunos celulares el lienzo lanza errores por radios negativos, números no válidos o imágenes sin tamaño, y un solo fallo tumbaba el cuadro entero (30 seguidos = recarga). Ahora esos casos se corrigen o se ignoran sin parar el juego. */
+(function(){try{const Q=CanvasRenderingContext2D.prototype;if(Q.__srSafe)return;Q.__srSafe=1;const F=n=>Number.isFinite(n)?n:0;
+const el=Q.ellipse;Q.ellipse=function(x,y,a,b,r,s,e,c){try{return el.call(this,x,y,Math.abs(a),Math.abs(b),r,s,e,c)}catch(_){}};
+const ar=Q.arc;Q.arc=function(x,y,r,s,e,c){try{return ar.call(this,x,y,Math.abs(r),s,e,c)}catch(_){}};
+const di=Q.drawImage;Q.drawImage=function(){try{return di.apply(this,arguments)}catch(_){}};
+const lg=Q.createLinearGradient;Q.createLinearGradient=function(a,b,c,d){return lg.call(this,F(a),F(b),F(c),F(d))};
+const rg=Q.createRadialGradient;Q.createRadialGradient=function(a,b,c,d,e,f){return rg.call(this,F(a),F(b),Math.abs(F(c)),F(d),F(e),Math.abs(F(f)))};
+const cs=CanvasGradient.prototype.addColorStop;CanvasGradient.prototype.addColorStop=function(o,c){try{return cs.call(this,Math.max(0,Math.min(1,F(o))),c)}catch(_){}};
+const gi=Q.getImageData;Q.getImageData=function(x,y,w,h){try{return gi.call(this,x,y,w,h)}catch(_){return new ImageData(Math.max(1,w|0||1),Math.max(1,h|0||1))}};
+}catch(_){}})();
 const cv=$('c');let g=cv.getContext('2d'),VW=0,VH=0;
 /* v445: resolución del lienzo máx. ×2 (antes hasta ×3-×4 en celulares: 2,25-4 veces más píxeles que pintar) y baja de a 0,5 si el equipo va lento */
 let DS=1,DSM=(devicePixelRatio||1)>=2?1.5:2,FCAP=0;/* v501: en celulares (pantalla densa) se dibuja a 1.5x en vez de 2x = 44% menos pixeles; y tras 6 min seguidos se limita a 30 cuadros para que no se caliente */const rs=()=>{DS=Math.max(1,Math.min(DSM,Math.round(devicePixelRatio||1)));VW=cv.clientWidth;VH=cv.clientHeight;cv.width=Math.round(VW*DS);cv.height=Math.round(VH*DS)};
@@ -6154,7 +6164,7 @@ const chUn=()=>Object.values(CHT.s.dm||{}).reduce((a,d)=>a+(d.un|0),0)+((CHT.s.r
 const chNm=(u,n,gt)=>'<b class="chn" data-u="'+hx(u)+'" data-n="'+hx(n)+'">'+(gt?'<i>['+hx(gt)+']</i> ':'')+hx(n)+'</b>';
 const chTime=t=>{const d=new Date(t||Date.now());return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
 /* ===== v154: versión, conectados, reinicio y actualización suave ===== */
-const SR_V='sr-v546';function srWhy(w){try{localStorage.setItem('sr_why',JSON.stringify({w:w,t:Date.now(),v:SR_V}))}catch(e){}}setTimeout(()=>{try{const q=JSON.parse(localStorage.getItem('sr_why')||'null');if(q&&Date.now()-q.t<120000){localStorage.removeItem('sr_why');toast('ℹ️ El juego se recargó por: '+q.w+'. Si te pasa seguido, mándale a Maic esta frase.',9000)}}catch(e){}},4000);let UPD=null,RSN=0;
+const SR_V='sr-v547';function srWhy(w){try{localStorage.setItem('sr_why',JSON.stringify({w:w,t:Date.now(),v:SR_V}))}catch(e){}}setTimeout(()=>{try{const q=JSON.parse(localStorage.getItem('sr_why')||'null');if(q&&Date.now()-q.t<120000){localStorage.removeItem('sr_why');toast('ℹ️ El juego se recargó por: '+q.w+'. Si te pasa seguido, mándale a Maic esta frase.',9000)}}catch(e){}},4000);let UPD=null,RSN=0;
 /* v438 *//* v438: ACTUALIZACIÓN SEGURA. Un celular con versión vieja jugaba para siempre en modo local (sin ver a sus compañeros ni los mismos enemigos) porque el aviso se quitó en v360 y la actualización quedaba en «nunca».
    Ahora: aviso visible y se actualiza solo cuando no hay pelea (máx. 2 intentos cada 10 min para no caer en bucles). */
 const UPDV={w:0,tries(){try{return JSON.parse(localStorage.getItem('sr_updh')||'[]').filter(t=>Date.now()-t<6e5).length}catch(e){return 0}},

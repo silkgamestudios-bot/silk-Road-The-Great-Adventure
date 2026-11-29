@@ -25,6 +25,7 @@ const MJAR=(()=>{try{return(X.mjArenas&&X.mjArenas(T))||[]}catch(e){return[]}})(
 const inMjA=(x,y)=>{for(let i=0;i<MJAR.length;i++){const a=MJAR[i];if(x>=a[0]&&x<a[2]&&y>=a[1]&&y<a[3])return true}return false};
 const solid=(x,y)=>{if(solid0(x,y)||(MJAR.length&&inMjA(x,y)))return true;return STRS.size?STRS.has(Math.floor(y/T)*W+Math.floor(x/T)):false};
 const psolid=(x,y,u)=>{if(MJAR.length&&inMjA(x,y))return!!(X.mjBlock&&X.mjBlock(x,y,u));if(solid0(x,y))return true;if(!STRS.size)return false;const s=STRS.get(Math.floor(y/T)*W+Math.floor(x/T));if(!s)return false;return!(s.pass&&X.gid&&X.gid(u)===s.g)};
+if(!J.cities.some(c=>c.tx==1246&&c.ty==832))J.cities.push({n:'Astillero',tx:1246,ty:832,ex:[-2.6,-2.6,-4,0]});/* v544: zona del astillero = segura, sin mobs */
 const inCity=(x,y)=>J.cities.some(c=>{const e=c.ex||[0,0,0,0],dx=x/T-c.tx-.5,dy=y/T-c.ty-.5;return dx>-24.6-e[0]&&dx<24.6+e[1]&&dy>-18.6-e[2]&&dy<15.6+e[3]});
 /* v425: BATERIAS DE MOBS (globales). El mundo se divide en celdas de 64x64 casillas; cada celda tiene una bateria de respawns = lo que el servidor puede reponer.
    Solo una parte de los mobs esta despierta (BAT_LIVE); al morir uno, otro de la celda se despierta y GASTA 1 de la bateria. Sin bateria no hay mobs. Se recarga sola en BAT_DAYS (90) dias.

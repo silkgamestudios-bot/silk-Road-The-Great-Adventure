@@ -551,7 +551,7 @@ body.uedit #u1.drag,body.uedit #u2.drag,body.uedit #u3.drag{animation:none;trans
 #tlg h1.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0;padding:0;border:0}
 #ttl.hw #tlg img.klg{filter:drop-shadow(0 8px 16px #000c) drop-shadow(0 0 24px rgba(255,106,0,.7)) hue-rotate(-12deg)}
 @media (prefers-reduced-motion:reduce){#tlg img.klg{animation:none}}
-</style><script src="diag.js"></script><script src="config.js"></script><script src="claude-shim.js"></script><style>
+</style><script src="config.js"></script><script src="claude-shim.js"></script><style>
 /* ===== KARAVAN ONLINE HUD AZUL ÉPICO · integración visual ===== */
 :root{--bg:#061321;--fg:#e6f3ff;--panel:#082444;--ac:#00aaff;--bt:#0b3158;--glass:rgba(3,18,35,.94);--glow:0 0 14px #00aaff55}
 :root[data-theme="light"]{--bg:#061321;--fg:#e6f3ff;--panel:#082444;--ac:#00aaff;--bt:#0b3158}
@@ -1000,7 +1000,7 @@ let seed=W2M?29:11;const R=()=>(seed=seed*16807%2147483647)/2147483647;
 const NMS=[];const TBL=[[-4,-15],[5,-15],[-13,-15],[-22,-7],[5,-7],[-22,1],[14,-15],[14,-7],[-22,-15],[-13,-7],[-13,1],[14,1],[14,9],[-22,9]],TLAMP=[[-17,-10],[-8,-10],[1,-10],[10,-10],[19,-10],[-17,-2],[-8,-2],[10,-2],[19,-2],[-17,6],[-8,6],[10,6],[19,6],[-3,-3],[3,-3]],TSTALL=[[-14,9],[-8,9],[-2,9],[4,9],[10,9]];
 const solid=t=>t==2||t==3||t==6||t==9;const TREE=new Uint8Array(W*H);const FRC=[[2.5,1,7.5,1],[2.5,6.2,7.5,6.2],[7.5,1,7.5,6.2],[2.5,1,2.5,2],[2.5,3.2,2.5,6.2]];
 function fenceBlk(x,y,r){const tx=Math.floor(x/T),ty=Math.floor(y/T);if(M[ty]===undefined||M[ty][tx]!=5)return 0;for(const c of C){const ox=x-c.tx*T,oy=y-c.ty*T;if(Math.abs(ox)>9*T||Math.abs(oy)>9*T)continue;for(const q of FRC)if(ox>=q[0]*T-4-r&&ox<=q[2]*T+5+r&&oy>=q[1]*T-4-r&&oy<=q[3]*T+5+r)return 1;return 0}return 0}
-const ncity=(x,y,r)=>C.some(c=>Math.hypot(c.tx-x,c.ty-y)<r)||(typeof AST!='undefined'&&AST&&Math.hypot(AST.tx-x,AST.ty-y)<Math.min(r,36))||NMS.some(z=>Math.hypot(z.tx-x,z.ty-y)<Math.min(r,32));
+const ncity=(x,y,r)=>C.some(c=>Math.hypot(c.tx-x,c.ty-y)<r)||NMS.some(z=>Math.hypot(z.tx-x,z.ty-y)<Math.min(r,32));
 const M=[],TM=new Uint8Array(W*H),RGI=new Uint8Array(W*H),TL=new Uint8Array(W*H);
 for(let y=0;y<H;y++){M[y]=new Array(W);for(let x=0;x<W;x++)M[y][x]=R()<.22?1:0}
 for(let by=0;by<H/2;by++)for(let bx=0;bx<W/2;bx++){const x=bx*2,y=by*2;let bi=0,bd=1e9;for(let i=0;i<RG.length;i++){const r=RG[i],dx=x-r.x,dy=y-r.y,d=Math.sqrt(dx*dx+dy*dy)+Math.sin(x*.045+i*1.7)*22+Math.cos(y*.05-i)*22;if(d<bd){bd=d;bi=i}}
@@ -1025,15 +1025,16 @@ C.forEach(c=>{for(let dy=-30;dy<=30;dy++)for(let dx=-34;dx<=34;dx++){const r=M[c
  for(let dy=-18;dy<=15;dy++)for(const dx of [-24,23]){const r=M[c.ty+dy];if(r&&TL[(c.ty+dy)*W+c.tx+dx]==1&&(dy&1)==0)r[c.tx+dx]=1}
  for(const [fx,fy,fw,fh] of TBL.map(b=>[b[0],b[1],5,3]).concat(TSTALL.map(b=>[b[0],b[1]+1,2,1]),[[0,0,1,1],[-1,-1,1,1],[1,-1,1,1],[0,1,1,1]]))for(let dy=0;dy<fh;dy++)for(let dx=0;dx<fw;dx++){const r=M[c.ty+fy+dy];if(r&&r[c.tx+fx+dx]!==undefined)r[c.tx+fx+dx]=6}});
 const LMN=['Túmulo del Rey Hueco','Piedra de Runas Rotas','Naufragio del Drakkar Negro','Torre de Vigía del Cuervo','Altar de Odín','Cripta de Ymir','Mirador de la Aurora','Fortín del Lobo Gris','Santuario de Freyja','Tumba del Berserker','Árbol Mundo Marchito','Puente de Hielo Roto','Cueva de la Völva','Monolito del Trueno','Campo de los Caídos','Faro del Fin del Mundo','Salón en Ruinas de Hrolf','Fuente de Mimir','Cairn del Navegante','Hoguera de los Skalds','Colmillo de Fenrir','Gruta de la Escarcha Eterna','Trono de Hielo Negro','Estela de Sigurd'];const LM=[];{const P1=['Oasis','Ruinas','Templo','Torre','Altar','Cripta','Mirador','Fortaleza','Santuario','Tumba'],S1=['de la Luna','del Viento','de Jade','del Halcón','de Ceniza','de Sangre','Perdido','Silente','Caído','Olvidado','del Sol','de Hielo'];let tries=0;while(LM.length<24&&tries++<4000){const x=20+Math.floor(R()*(W-40)),y=20+Math.floor(R()*(H-40));if(ncity(x,y,25)||LM.some(l=>Math.hypot(l.tx-x,l.ty-y)<70))continue;const i=LM.length;LM.push({n:W2M?LMN[i%24]:P1[i%10]+' '+S1[(i*5+i%3)%12],tx:x,ty:y})}}
-LM.push(W2M?{n:'Astillero del Fiordo',tx:800,ty:612,ast:1,vn:'Puerto Escarcha',vs:'Varadero y aldea pesquera'}:{n:'Astillero del Desierto',tx:1238,ty:832,ast:1,vn:'Puerto Espejismo',vs:'Astillero y aldea pesquera'});var AST=LM.find(l=>l.ast)||null;if(AST){const x0=AST.tx+(W2M?-26:-14),x1=AST.tx+(W2M?26:30),y0=AST.ty+(W2M?-13:-14),y1=AST.ty+(W2M?22:16);for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const t=M[y][x];if(t==2||t==4||t==5||t==6||t==8||t==9||(!W2M&&t==7&&x>=AST.tx-14&&x<=AST.tx+30&&y>=AST.ty-3&&y<=AST.ty+4&&x>=1225))M[y][x]=0}
+LM.push(W2M?{n:'Astillero del Fiordo',tx:800,ty:612,ast:1,vn:'Puerto Escarcha',vs:'Varadero y aldea pesquera'}:{n:'Astillero del Desierto',tx:1252,ty:832,ast:1,vn:'Puerto Espejismo',vs:'Astillero y aldea pesquera'});if(!W2M){for(let dy=-7;dy<=7;dy++)for(let dx=-9;dx<=9;dx++){const t=M[832+dy][1252+dx];if(t==2||t==3||t==4)M[832+dy][1252+dx]=1}}/* igual que v536: el servidor generó su mundo con este tallado */
+var AST=LM.find(l=>l.ast)||null;/* v544: el tallado del astillero se aplica DESPUÉS de generar los mobs (antes alteraba el mundo y no coincidía con el servidor) */window.astCarve=function(){if(!AST)return;const x0=AST.tx+(W2M?-26:-14),x1=AST.tx+(W2M?26:30),y0=AST.ty+(W2M?-13:-14),y1=AST.ty+(W2M?22:16);for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const t=M[y][x];if(t==2||t==4||t==5||t==6||t==8||t==9||(!W2M&&t==7&&x>=AST.tx-14&&x<=AST.tx+30&&y>=AST.ty-3&&y<=AST.ty+4&&x>=1225))M[y][x]=0}
  if(W2M){for(let y=AST.ty-20;y<=AST.ty-12;y++)for(let x=AST.tx-1;x<=AST.tx;x++)M[y][x]=1}else{/* v539: zona costera. Antes del 21/7/2027: laguna + bahía lejana en la esquina SE (marea baja). Después (o con ?sea=1): el agua sube hasta el astillero. */
  const SEAON=Date.now()>=Date.UTC(2027,6,21,16)||/[?&]sea=1/.test(location.search),hh=(x,y)=>((((x*73856093)^(y*19349663))&7)-3.5)*.012;
  const ell=(cx,cy,rx,ry)=>{for(let y=Math.max(3,Math.floor(cy-ry-2));y<=Math.min(H-4,Math.ceil(cy+ry+2));y++)for(let x=Math.max(3,Math.floor(cx-rx-2));x<=Math.min(W-4,Math.ceil(cx+rx+2));x++){if(((x-cx)/rx)**2+((y-cy)/ry)**2+hh(x,y)<1)M[y][x]=3}};
  ell(AST.tx-32,AST.ty,SEAON?27:17,SEAON?20:15);ell(1397,897,SEAON?170:95,SEAON?80:38);
  if(SEAON){ell(AST.tx-23,AST.ty+28,20,32);ell(AST.tx+12,AST.ty+49,115,40)}
- for(let y=AST.ty;y<=AST.ty+1;y++)for(let x=AST.tx-31;x<=AST.tx-6;x++)M[y][x]=1;window.SEA_ON=SEAON}}
+ for(let y=AST.ty;y<=AST.ty+1;y++)for(let x=AST.tx-31;x<=AST.tx-6;x++)M[y][x]=1;window.SEA_ON=SEAON}};
 if(AST&&!W2M)setInterval(()=>{try{if(!window.SEA_ON&&Date.now()>=Date.UTC(2027,6,21,16)&&!window.SEA_QK){window.SEA_QK=1;toast('🌋 ¡EL GRAN TEMBLOR! La tierra se parte y el mar sube hacia el Astillero…',9000);let n=0;const q=setInterval(()=>{SHK=Math.max(SHK,14);if(++n>14){clearInterval(q);try{save()}catch(e){}setTimeout(()=>location.reload(),600)}},500)}}catch(e){}},20000);
-if(AST)setTimeout(()=>{try{const sc=document.createElement('script');sc.src='astillero.js?v=542';document.head.appendChild(sc)}catch(e){}},0);
+if(AST)setTimeout(()=>{try{const sc=document.createElement('script');sc.src='astillero.js?v=544';document.head.appendChild(sc)}catch(e){}},0);
 LM.forEach(l=>{for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const t=M[l.ty+dy][l.tx+dx];if(t==2||t==3)M[l.ty+dy][l.tx+dx]=1}
  let bc=C[0],bd=1e9;C.forEach(c=>{const d=Math.hypot(c.tx-l.tx,c.ty-l.ty);if(d<bd){bd=d;bc=c}});const n=Math.ceil(bd);
  for(let k=0;k<=n;k++){const x=Math.round(l.tx+(bc.tx-l.tx)*k/n),y=Math.round(l.ty+(bc.ty-l.ty)*k/n);const t=M[y][x];if(t==2||t==3)M[y][x]=1}});
@@ -1096,7 +1097,7 @@ const inTown=(o,m)=>!UW.on&&C.some(c=>{const e=c.ex||Z4,dx=o.x/T-c.tx-.5,dy=o.y/
 /* Los monstruos comunes no pueden vivir dentro de pueblos, ferias ni muros: ahí no se les puede dañar y quedan 'atascados' */
 function mobPurge(){for(let i=E.length-1;i>=0;i--){const e=E[i];if(e.boss||e.guard||e.drg||e.zb||e.zz||e.pred||e.tmp||e.dg||e.hx==null)continue;const tx=Math.floor(e.hx/T),ty=Math.floor(e.hy/T),r=M[ty];if(!r||solid(r[tx])||inTown({x:e.hx,y:e.hy},3)||nmAt({x:e.hx,y:e.hy},4))E.splice(i,1)}}
 const HPT=[30,100,220,420,750,1600,2800,4600,7500],mobHP=t=>HPT[Math.max(0,Math.min(8,t|0))];
-function placeE(e,tx,ty,ti){if(typeof AST!='undefined'&&AST){const dx=tx-AST.tx,dy=(ty-AST.ty)*1.4,d=Math.hypot(dx,dy);if(d<26){const a=d>.01?Math.atan2(dy,dx):1;tx=Math.max(2,Math.min(W-3,Math.round(AST.tx+Math.cos(a)*27)));ty=Math.max(2,Math.min(H-3,Math.round(AST.ty+Math.sin(a)*27/1.4)))}}e.hx=tx*T+16+(R()-.5)*40;e.hy=ty*T+16+(R()-.5)*40;e.x=e.hx;e.y=e.hy;e.ty=ti;e.mx=e.hp=mobHP(ti);e.sp=(66+ti*2.5)*.75;e.t=0;e.dead=0;e.stun=0}
+function placeE(e,tx,ty,ti){e.hx=tx*T+16+(R()-.5)*40;e.hy=ty*T+16+(R()-.5)*40;e.x=e.hx;e.y=e.hy;e.ty=ti;e.mx=e.hp=mobHP(ti);e.sp=(66+ti*2.5)*.75;e.t=0;e.dead=0;e.stun=0}
 function respawn(e){if(e.hive&&e.hz!=null&&!(hzLeft(e.hz)>hzAlive(e.hz))){e.dead=1e9;e.hzOff=1;return}if(e.guard){guardReset(e);return}if(e.boss){bossReset(e);e.dead=0;return}if(e.twb&&e.dg)try{twRev(e)}catch(x){}e.x=e.hx;e.y=e.hy;e.hp=e.mx;e.dead=0;e.stun=0;e.xfT=0;e.xkT=0;e.gs=0}
 /* === MOBS+ v1: variantes de zona, patrulla, visión y persecución === */
 let _v=7;const VR=()=>(_v=_v*48271%2147483647)/2147483647;
@@ -4581,7 +4582,6 @@ function unstick(){if(!blk(P.x,P.y,9))return;for(let r=1;r<12;r++)for(let a=0;a<
 function buildTrees(){TREE.fill(0);const near=(x,y)=>(TMP&&Math.hypot(TMP.x-x,TMP.y-y)<28)||(PTP&&Math.hypot(PTP.x-x,PTP.y-y)<28)||C.some(c=>Math.abs(c.tx-x)<17&&Math.abs(c.ty-y)<17)||LAIRS.some(l=>Math.hypot(l.x-x,l.y-y)<9)||ALTARS.some(l=>Math.hypot(l.x-x,l.y-y)<9)||BOSS.some(b=>Math.hypot(b.ax-x,b.ay-y)<10)||LM.some(l=>Math.hypot(l.tx-x,l.ty-y)<3);
  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){if(M[y][x]!=0)continue;const h=hsh(x,y),b=RG[RGI[y*W+x]].b;if(((b=='f'&&h<3)||(b=='g'&&h<1)||(h<3&&(M[y][x+1]==3||M[y][x-1]==3||M[y+1][x]==3||M[y-1][x]==3)))&&!near(x,y)&&(((x*374761393)+(y*668265263))>>>0)%10<4)TREE[y*W+x]=1}
  for(const c of C)for(let dy=-21;dy<=18;dy++)for(let dx=-27;dx<=27;dx++){const x=c.tx+dx,y=c.ty+dy;if(x>0&&y>0&&x<W&&y<H)TREE[y*W+x]=0}
- if(AST)for(let dy=-24;dy<=24;dy++)for(let dx=-30;dx<=32;dx++){const x=AST.tx+dx,y=AST.ty+dy;if(x>0&&y>0&&x<W&&y<H)TREE[y*W+x]=0}
  for(const z of NMS)for(let dy=-21;dy<=21;dy++)for(let dx=-27;dx<=27;dx++){const x=z.tx+dx,y=z.ty+dy;if(x>0&&y>0&&x<W&&y<H)TREE[y*W+x]=0}
  for(const e of E)if(!e.boss&&!e.guard)nudge(e);for(const w of WL)nudge(w);for(const w of WM)nudge(w)}
 /* mobs -50%: se quita la mitad (de forma determinista) de los enemigos comunes del mundo */
@@ -6154,7 +6154,7 @@ const chUn=()=>Object.values(CHT.s.dm||{}).reduce((a,d)=>a+(d.un|0),0)+((CHT.s.r
 const chNm=(u,n,gt)=>'<b class="chn" data-u="'+hx(u)+'" data-n="'+hx(n)+'">'+(gt?'<i>['+hx(gt)+']</i> ':'')+hx(n)+'</b>';
 const chTime=t=>{const d=new Date(t||Date.now());return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
 /* ===== v154: versión, conectados, reinicio y actualización suave ===== */
-const SR_V='sr-v543';function srWhy(w){try{window.SRD&&SRD('MOTIVO '+w)}catch(e){}try{localStorage.setItem('sr_why',JSON.stringify({w:w,t:Date.now(),v:SR_V}))}catch(e){}}setTimeout(()=>{try{const q=JSON.parse(localStorage.getItem('sr_why')||'null');if(q&&Date.now()-q.t<120000){localStorage.removeItem('sr_why');toast('ℹ️ El juego se recargó por: '+q.w+'. Si te pasa seguido, mándale a Maic esta frase.',9000)}}catch(e){}},4000);let UPD=null,RSN=0;
+const SR_V='sr-v544';function srWhy(w){try{localStorage.setItem('sr_why',JSON.stringify({w:w,t:Date.now(),v:SR_V}))}catch(e){}}setTimeout(()=>{try{const q=JSON.parse(localStorage.getItem('sr_why')||'null');if(q&&Date.now()-q.t<120000){localStorage.removeItem('sr_why');toast('ℹ️ El juego se recargó por: '+q.w+'. Si te pasa seguido, mándale a Maic esta frase.',9000)}}catch(e){}},4000);let UPD=null,RSN=0;
 /* v438 *//* v438: ACTUALIZACIÓN SEGURA. Un celular con versión vieja jugaba para siempre en modo local (sin ver a sus compañeros ni los mismos enemigos) porque el aviso se quitó en v360 y la actualización quedaba en «nunca».
    Ahora: aviso visible y se actualiza solo cuando no hay pelea (máx. 2 intentos cada 10 min para no caer en bucles). */
 const UPDV={w:0,tries(){try{return JSON.parse(localStorage.getItem('sr_updh')||'[]').filter(t=>Date.now()-t<6e5).length}catch(e){return 0}},
@@ -8122,6 +8122,8 @@ function loopErr(w,e){SRERR.n++;const m=w+': '+((e&&e.message)||e),st=((e&&e.sta
  const dt=Math.min(.3,raw/1e3),n=Math.max(1,Math.ceil(dt/.1));last=t;
  if(raw<500){EMA+=(raw-EMA)*.06;if(EMA>(FCAP?48:30)&&DS>1)LOWT+=raw;else LOWT=0;if(LOWT>1500){LOWT=0;EMA=16;DSM=Math.max(1,DS-.5);rs()}}
  if(!P.tn&&!NOCON){try{for(let k=0;k<n;k++)upd(dt/n)}catch(e){loopErr('upd',e)}}try{draw();DRERR=0}catch(e){loopErr('draw',e);if(++DRERR==30)loopHeal()}fr++;if(t-HUDT>130){HUDT=t;hud()}if(t-SAVT>5000){if(SAVT)save();SAVT=t}requestAnimationFrame(loop)}
+/* v544: el astillero se talla DESPUÉS de generar TODO el mundo (igual que el servidor); la casa original de cada mob queda en shx/shy para la firma */
+setTimeout(()=>{window.AST_GO=1;for(const e of E)if(e.shx===undefined&&e.hx!=null){e.shx=e.hx;e.shy=e.hy}try{astCarve()}catch(err){console.log('astCarve',err)}if(AST){for(let dy=-24;dy<=24;dy++)for(let dx=-30;dx<=32;dx++){const x=AST.tx+dx,y=AST.ty+dy;if(x>0&&y>0&&x<W&&y<H)TREE[y*W+x]=0}const astClr=()=>{for(const e of E){if(e.boss||e.guard||e.dg||e.dead>0)continue;if(e.hx>=(AST.tx-15)*T&&e.hx<=(AST.tx+31)*T&&e.hy>=(AST.ty-15)*T&&e.hy<=(AST.ty+17)*T||(M[Math.floor(e.hy/T)]||[])[Math.floor(e.hx/T)]==3)e.dead=1e9}};astClr();setTimeout(astClr,3000);setTimeout(astClr,9000)}},0);
 requestAnimationFrame(loop);
 setTimeout(()=>{try{if(!/[?&]fps60/.test(location.search)){FCAP=29;toast('🔋 Ahorro de batería: el juego pasa a 30 cuadros para no calentar el celular',4000)}}catch(_){}},360000);/* v501 */
 /* v425: MURO DE CONEXION. Sin conexion con el servidor no se juega: tras 4 s el juego se pausa con un aviso y, si no vuelve en 60 s, se cierra la sesion (vuelve a la pantalla de entrada).

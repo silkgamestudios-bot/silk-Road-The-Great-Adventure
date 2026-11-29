@@ -1,6 +1,6 @@
 {
   "name": "karavan-online-server",
-  "version": "547.0.0",
+  "version": "548.0.0",
   "private": true,
   "main": "server.js",
   "scripts": {

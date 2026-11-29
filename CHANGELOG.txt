@@ -34,3 +34,4 @@ v544 - ARREGLO PRIORITARIO: mundo vacío + recarga cada 10-20 s. Desde v537 el a
 v545 - Si el dibujo falla 30 veces, el aviso de recarga ahora muestra el error exacto (para cazar el bug en celulares).
 v546 - Rendimiento: en los pueblos ya no se dibujan puestos, farolas ni jaulas del establo que estan fuera de pantalla (~10-20% menos trabajo de dibujo en bordes de pueblo).
 v547 - Blindaje del dibujo: radios negativos, degradados con numeros invalidos, imagenes sin tamano y lectura de pixeles ya no lanzan error (en algunos celulares un solo fallo tumbaba el cuadro y tras 30 seguidos el juego se recargaba).
+v548 - Diagnostico remoto: cada recarga automatica y cada error del juego en un celular se envian al servidor y se ven en la pagina /status (seccion 'avisos de celulares'). server.js y play.html.

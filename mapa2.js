@@ -2,7 +2,8 @@
    Datos de las 41 islas en ISL (una ficha por isla). Fase 1: navegar, descubrir islas y ver la ficha de cada una. */
 (function(){
 if(window.SEA&&window.SEA.v)return;
-const SWD=7000,SHT=5000,PORT={x:320,y:2500},COAST=6250,R0=950,RW=870;
+/* v579: el mar es F veces más grande (islas más separadas); el mapamundi no cambia porque WK = .3/F */
+const F=3,SWD=7000*F,SHT=5000*F,PORT={x:320*F,y:2500*F},COAST=6250*F,R0=950*F,RW=870*F;
 const RING=[
  {n:'Costa de Jade',lv:[15,22],c:'#6fbf73',s:'#2f7d4a',w:'#2a8fa8',mod:'templado'},
  {n:'Mar de las Especias',lv:[22,30],c:'#d1a94d',s:'#8a6a1e',w:'#2a85a0',mod:'tropical'},
@@ -55,9 +56,15 @@ const ISL=[
 ['Isla Puerta Helada',6,'Paso al continente','🗝️ Llave de hielo','Mini-jefe guardián: abre el paso al continente']
 ];
 const SHP={bote:{n:'Bote',ic:'🛶',sp:150,reach:2,sz:.8},velero:{n:'Velero',ic:'⛵',sp:200,reach:4,sz:1},carabela:{n:'Carabela',ic:'🚢',sp:240,reach:6,sz:1.15},galeon:{n:'Galeón',ic:'🏴‍☠️',sp:280,reach:7,sz:1.35}};
+/* v573: licencia de navegación = VIP o Combo Cazador (misma llave del Submundo). Gratis: anillo 1 (Costa de Jade, islas Nv 15–22). */
+/* v577: casco del barco (0–100 %). Se gasta navegando (más en aguas lejanas); con poco casco va más lento; a 0 % queda atracado hasta repararlo en el Astillero. */
+const HULL=()=>{try{return typeof shipHull=='function'?shipHull(S.ship):100}catch(e){return 100}};
+const HULLSET=v=>{try{if(typeof shipHullSet=='function')shipHullSet(S.ship,v)}catch(e){}};
+const HSPD=h=>h>=60?1:Math.max(.4,.4+.6*h/60);
+const LIC=()=>{try{return typeof seaLic=='function'?!!seaLic():true}catch(e){return true}};
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 /* posiciones fijas (semilla) */
-const IS=[];(function(){const r=rng(2027721);for(let g=1;g<=6;g++){const list=ISL.filter(x=>x[1]==g),n=list.length;list.forEach((d,k)=>{const rg=RING[g-1],R=62+r()*52,band0=R0+(g-1)*RW,x=band0+110+r()*(RW-220),y=330+(k+.5)*(4340/n)+(r()-.5)*260;const lo=rg.lv[0],hi=rg.lv[1],a=Math.round(lo+(hi-lo)*k/n),b=Math.min(hi,a+Math.max(2,Math.round((hi-lo)/n)+1));const pts=[];const N=16,ph=r()*6,amp=.16+r()*.14;for(let i=0;i<N;i++){const an=i/N*Math.PI*2;pts.push(1+amp*Math.sin(an*3+ph)+amp*.6*Math.sin(an*5+ph*2)+(r()-.5)*.1)}IS.push({id:'i'+(IS.length+1),n:d[0],g,th:d[2],mat:d[3],q:d[4],x,y,R,lv:[a,b],pts,seed:Math.floor(r()*1e9),cv:null})})}})();
+const IS=[];(function(){const r=rng(2027721);for(let g=1;g<=6;g++){const list=ISL.filter(x=>x[1]==g),n=list.length;list.forEach((d,k)=>{const rg=RING[g-1],R=62+r()*52,band0=R0+(g-1)*RW,x=band0+110*F+r()*(RW-220*F),y=330*F+(k+.5)*(4340*F/n)+(r()-.5)*260*F;const lo=rg.lv[0],hi=rg.lv[1],a=Math.round(lo+(hi-lo)*k/n),b=Math.min(hi,a+Math.max(2,Math.round((hi-lo)/n)+1));const pts=[];const N=16,ph=r()*6,amp=.16+r()*.14;for(let i=0;i<N;i++){const an=i/N*Math.PI*2;pts.push(1+amp*Math.sin(an*3+ph)+amp*.6*Math.sin(an*5+ph*2)+(r()-.5)*.1)}IS.push({id:'i'+(IS.length+1),n:d[0],g,th:d[2],mat:d[3],q:d[4],x,y,R,lv:[a,b],pts,seed:Math.floor(r()*1e9),cv:null})})}})();
 const ringOf=x=>x<R0?0:Math.min(7,1+Math.floor((x-R0)/RW));
 let S=null,cv,cx,raf=0,keys={},joy=null,lastT=0,ui={};
 function sv(){try{P.sea=P.sea||{};if(!P.sea.d)P.sea.d={};return P.sea}catch(e){return{d:{}}}}
@@ -75,7 +82,7 @@ function isl(i){if(i.cv)return i.cv;const R=i.R,sz=Math.ceil((R*1.5+40)*2),c=doc
 function css(){if(document.getElementById('sea-css'))return;const s=document.createElement('style');s.id='sea-css';s.textContent=`#sea{position:fixed;inset:0;z-index:99990;background:#06324a;font-family:inherit;color:#fff;touch-action:none;user-select:none}#sea canvas{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;border:0;box-shadow:none;max-width:none;image-rendering:auto;background:none}
 #sea .sb{position:absolute;left:10px;top:10px;padding:8px 12px;border-radius:12px;background:rgba(5,30,48,.72);border:1px solid #4aa3ff66;font-size:14px;line-height:1.35;max-width:62vw}
 #sea .sb small{opacity:.8}#sea .bt{position:absolute;padding:11px 16px;border-radius:12px;border:2px solid #ffd666;background:rgba(20,50,80,.9);color:#fff;font-size:15px;font-weight:700}
-#sea .bt.g{border-color:#4aa3ff;font-weight:600}#sea #sx{right:10px;top:10px}#sea #sd{left:50%;bottom:26px;transform:translateX(-50%)}
+#sea .bt.g{font-weight:600}#sea .bt,#sea .cd button{background:linear-gradient(180deg,#2c4a78,#0f2442)!important;border:2px solid #e0b850!important;color:#ffe9a8!important;box-shadow:0 0 0 1px #2a1d08,0 3px 10px #000a,inset 0 1px 0 #ffffff44}#sea .sb{border:2px solid #d9b45a!important;background:linear-gradient(180deg,rgba(14,40,72,.85),rgba(5,20,40,.85))!important;box-shadow:0 0 0 1px #2a1d08,0 3px 10px #000a}#sea .tt{border:2px solid #d9b45a!important}#sea #seamm{border:2px solid #d9b45a!important}#sea .cd>div{border:3px solid #d9b45a!important;box-shadow:0 0 0 1px #2a1d08,0 8px 30px #000c}#sea #sx{right:10px;top:10px}#sea #sd{left:50%;bottom:26px;transform:translateX(-50%)}
 #sea #seamm{position:absolute;inset:auto 10px 10px auto;width:150px;height:110px;max-width:150px;margin:0;border-radius:10px;border:1px solid #4aa3ff88;background:rgba(5,25,40,.78)}
 #sea .tt{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:8px 16px;border-radius:20px;background:rgba(5,30,48,.85);border:1px solid #ffd666;font-size:15px;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;max-width:86vw}
 #sea .cd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,10,20,.62)}#sea .cd>div{width:min(460px,92vw);max-height:86vh;overflow:auto;padding:16px 18px;border-radius:16px;background:#0b2d44;border:2px solid #ffd666;line-height:1.45}
@@ -86,11 +93,11 @@ let RET=null;
 function open(shipId,at,ret){const sh=SHP[shipId];if(!sh||S)return;if(ret)RET=ret;css();S={ship:shipId,sh,x:at?at.x:PORT.x+130,y:at?at.y:PORT.y,a:at?Math.PI/2:0,v:0,ring:at?ringOf(at.x):0,near:null,card:0,t:0,wake:[]};
  const el=document.createElement('div');el.id='sea';el.innerHTML='<canvas></canvas><div class="sb"></div><button class="bt g" id="sx">⚓ Volver al puerto</button><button class="bt" id="sd" hidden></button><canvas id="seamm" width="150" height="110"></canvas><div class="tt"></div>';document.body.appendChild(el);
  cv=el.querySelector('canvas');cx=cv.getContext('2d');ui={el,sb:el.querySelector('.sb'),sx:el.querySelector('#sx'),sd:el.querySelector('#sd'),sm:el.querySelector('#seamm'),tt:el.querySelector('.tt')};resize();
- ui.sx.onclick=()=>close();ui.sd.onclick=()=>card(S.near);
+ ui.sx.onclick=()=>{if(S&&!LIC()&&ringOf(S.x)>1&&!((astS().sg|0)>Date.now())){toast('⚓ Estás varado: tu licencia venció y se acabó la última pasada. Renueva tu VIP o Combo Cazador para volver al puerto.',6000);return}close()};ui.sd.onclick=()=>card(S.near);
  addEventListener('resize',resize);addEventListener('keydown',kd,true);addEventListener('keyup',ku,true);
  el.addEventListener('pointerdown',pd);el.addEventListener('pointermove',pm);el.addEventListener('pointerup',pu);el.addEventListener('pointercancel',pu);
  toast('⛵ ¡A navegar! WASD / flechas, o arrastra el dedo. Tu '+sh.n+' llega hasta el anillo '+sh.reach+'.',4500);lastT=performance.now();raf=requestAnimationFrame(loop)}
-function close(){if(!S)return;cancelAnimationFrame(raf);removeEventListener('resize',resize);removeEventListener('keydown',kd,true);removeEventListener('keyup',ku,true);ui.el.remove();S=null;keys={};joy=null;try{save()}catch(e){}}
+function close(){if(!S)return;try{if(S.hl!=null)HULLSET(S.hl)}catch(e){}cancelAnimationFrame(raf);removeEventListener('resize',resize);removeEventListener('keydown',kd,true);removeEventListener('keyup',ku,true);ui.el.remove();S=null;keys={};joy=null;try{save()}catch(e){}}
 function kd(e){if(!S)return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys[k]=1;e.preventDefault();e.stopImmediatePropagation()}else if(k=='escape'&&S.card){card(null)}}
 function ku(e){if(!S)return;const k=e.key.toLowerCase();if(keys[k]){delete keys[k];e.stopImmediatePropagation()}}
 function pd(e){if(e.target.closest('button,.cd'))return;joy={x:e.clientX,y:e.clientY,dx:0,dy:0,id:e.pointerId}}
@@ -104,26 +111,80 @@ function card(i){const old=ui.el.querySelector('.cd');if(old)old.remove();S.card
 function loop(t){if(!S)return;raf=requestAnimationFrame(loop);const dt=Math.min(.05,(t-lastT)/1000);lastT=t;step(dt);draw()}
 function step(dt){if(S.card){S.v*=.9;return}let ix=0,iy=0;if(keys.a||keys.arrowleft)ix--;if(keys.d||keys.arrowright)ix++;if(keys.w||keys.arrowup)iy--;if(keys.s||keys.arrowdown)iy++;
  if(joy){const m=Math.hypot(joy.dx,joy.dy);if(m>10){ix=joy.dx/Math.max(m,60);iy=joy.dy/Math.max(m,60)}}
- const m=Math.hypot(ix,iy);if(m>0){const ta=Math.atan2(iy,ix);let da=ta-S.a;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;S.a+=da*Math.min(1,dt*4.2);S.v+=(Math.min(1,m)*S.sh.sp-S.v)*Math.min(1,dt*1.6)}else S.v*=Math.max(0,1-dt*.9);
+ const m=Math.hypot(ix,iy);if(m>0){const ta=Math.atan2(iy,ix);let da=ta-S.a;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;S.a+=da*Math.min(1,dt*4.2);S.v+=(Math.min(1,m)*S.sh.sp*HSPD(S.hl==null?(S.hl=HULL()):S.hl)-S.v)*Math.min(1,dt*1.6)}else S.v*=Math.max(0,1-dt*.9);
  S.x+=Math.cos(S.a)*S.v*dt;S.y+=Math.sin(S.a)*S.v*dt;S.t+=dt;
+ {if(S.hl==null)S.hl=HULL();const dd=Math.abs(S.v)*dt,rg0=Math.max(1,Math.min(6,ringOf(S.x)));if(dd>0&&S.hl>0){S.hl=Math.max(0,S.hl-dd/(600*F)*(1+.25*(rg0-1))*(ringOf(S.x)?1:0));S.hs=(S.hs||0)+dt;if(S.hs>3){S.hs=0;HULLSET(S.hl)}
+  if(!S.h50&&S.hl<50){S.h50=1;toast('🛠️ Tu casco está por debajo del 50 %: navegas más lento. Repáralo en el Astillero.',5000)}
+  if(S.hl<=0&&!S.hz0){S.hz0=1;HULLSET(0);toast('⚓ ¡El casco se rompió! Te remolcan al puerto: el barco queda atracado hasta repararlo en el Astillero.',7000);S.card=0;setTimeout(()=>{try{close()}catch(e){}},2600)}}}
  if(S.v>20&&Math.random()<dt*14)S.wake.push({x:S.x-Math.cos(S.a)*26,y:S.y-Math.sin(S.a)*26,l:1});S.wake=S.wake.filter(w=>(w.l-=dt*.8)>0);
  /* límites del mar y alcance del barco */
  S.x=Math.max(60,Math.min(COAST,S.x));S.y=Math.max(60,Math.min(SHT-60,S.y));
- const rr=ringOf(S.x);if(rr>S.sh.reach){S.x=R0+S.sh.reach*RW-4;S.v*=.4;if(!S.wn||S.t-S.wn>3){S.wn=S.t;toast('🌊 Aguas demasiado bravas para un '+S.sh.n+'. Necesitas un barco más grande para seguir.',3500)}}
+ const rr=ringOf(S.x),lic=LIC(),AS=(typeof astS=='function')?astS():{};
+ if(lic){if(AS.sg)AS.sg=0;S.lapR=0}else if(rr>1&&!S.lapR){S.lapR=rr;if(!(AS.sg>Date.now())){AS.sg=Date.now()+864e5;toast('⏳ Tu licencia de navegación venció. Tienes 24 h para volver al puerto (última pasada); después quedarás varado. Renueva tu VIP o Combo Cazador.',8000)}else toast('⏳ Licencia vencida: te queda tiempo para volver al puerto.',5000)}
+ const eR=lic?S.sh.reach:(S.lapR?Math.min(S.sh.reach,S.lapR):1);
+ if(rr>eR){S.x=R0+eR*RW-4;S.v*=.4;if(!S.wn||S.t-S.wn>3){S.wn=S.t;toast(lic?'🌊 Aguas demasiado bravas para un '+S.sh.n+'. Necesitas un barco más grande para seguir.':'🔒 Más allá de la Costa de Jade necesitas licencia de navegación: VIP o Combo Cazador.',3800)}}
  if(S.x>=COAST-2&&(!S.wc||S.t-S.wc>4)&&!S.card){S.wc=S.t;if((P.fd.lhi|0)>0){S.x=COAST-70;S.v=0;card(CONT)}else toast('🧊 Costa de Hrímland: el paso está sellado. Necesitas la 🗝️ Llave de hielo (Isla Puerta Helada).',4200)}
  if(rr!=S.ring){S.ring=rr;toast(rr?'🧭 '+(RING[Math.min(rr,6)-1].n)+' · anillo '+Math.min(rr,6):'🏠 Aguas del puerto',3000)}
  S.near=null;for(const i of IS){const dx=S.x-i.x,dy=S.y-i.y,d=Math.hypot(dx,dy),lim=i.R*.95;if(d<lim+14){const k=(lim+14)/Math.max(d,1);S.x=i.x+dx*k;S.y=i.y+dy*k;S.v*=.6}if(d<420)disc(i.id);if(d<i.R*1.3+110)S.near=i}
  ui.sd.hidden=!S.near||!!S.card;if(S.near)ui.sd.textContent='⚓ Desembarcar en '+S.near.n;
- const s=sv(),nv=Object.keys(s.d).filter(k=>k[0]!='v').length,rg=Math.min(ringOf(S.x),6);ui.sb.innerHTML=`${S.sh.ic} <b>${S.sh.n}</b> · ${rg?RING[rg-1].n:'Puerto'}<br><small>Islas descubiertas ${nv}/${IS.length} · Nv mobs ${rg?RING[rg-1].lv[0]+'–'+RING[rg-1].lv[1]:'—'}</small>`}
+ const s=sv(),nv=Object.keys(s.d).filter(k=>k[0]!='v').length,rg=Math.min(ringOf(S.x),6);const hp=Math.round(S.hl==null?HULL():S.hl);ui.sb.innerHTML=`${S.sh.ic} <b>${S.sh.n}</b> · ${rg?RING[rg-1].n:'Puerto'} · <span style="color:${hp>60?'#8dff9a':hp>30?'#ffd666':'#ff7a68'}">🛠️ Casco ${hp}%</span><br><small>Islas descubiertas ${nv}/${IS.length} · Nv mobs ${rg?RING[rg-1].lv[0]+'–'+RING[rg-1].lv[1]:'—'}</small>`}
 function wave(W0,H0,cxs,cys,ringIdx){const w=RING[Math.max(0,Math.min(5,ringIdx-1))].w;return w}
 function draw(){const d=S.d,w=cv.width,h=cv.height,vw=w/d,vh=h/d,cxw=S.x-vw/2,cyw=S.y-vh/2,rr=Math.max(1,Math.min(6,ringOf(S.x)));cx.setTransform(d,0,0,d,0,0);
  const gr=cx.createLinearGradient(0,0,0,vh);gr.addColorStop(0,RING[rr-1].w);gr.addColorStop(1,'#06324a');cx.fillStyle=gr;cx.fillRect(0,0,vw,vh);
  /* olas */
  cx.strokeStyle='rgba(255,255,255,.13)';cx.lineWidth=2;const G=110,t=S.t;for(let gx=Math.floor(cxw/G)*G;gx<cxw+vw+G;gx+=G)for(let gy=Math.floor(cyw/G)*G;gy<cyw+vh+G;gy+=G){const hh=Math.sin(gx*12.9898+gy*78.233)*43758.5453,f=hh-Math.floor(hh),x=gx+f*G-cxw,y=gy+((hh*7)%1+1)%1*G-cyw+Math.sin(t*1.3+f*9)*3;cx.beginPath();cx.moveTo(x-12,y);cx.quadraticCurveTo(x,y-6,x+12,y);cx.stroke()}
- /* separadores de anillos */
- cx.setLineDash([14,18]);cx.strokeStyle='rgba(255,255,255,.14)';for(let g=0;g<=6;g++){const x=R0+g*RW-cxw;if(x>-5&&x<vw+5){cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,vh);cx.stroke()}}cx.setLineDash([]);
- /* puerto */
- const px=PORT.x-cxw,py=PORT.y-cyw;if(px>-400&&px<vw+400){cx.fillStyle='#caa46a';cx.fillRect(px-300,py-520,300,1040);cx.fillStyle='#8a6a3a';for(let k=-4;k<=4;k++)cx.fillRect(px-20,py+k*50-8,70,16);cx.fillStyle='#fff';cx.font='bold 16px sans-serif';cx.textAlign='center';cx.fillText('⚓ Puerto de Silk Road',px-40,py-70);cx.textAlign='left'}
+ /* separadores de anillos: banda de aguas más oscuras + boyas + rótulo de zona */
+ {const lic=LIC();for(let g=1;g<=6;g++){const x=R0+g*RW-cxw;if(x<-60||x>vw+60)continue;
+  const bg=cx.createLinearGradient(x-34,0,x+34,0);bg.addColorStop(0,'rgba(0,20,40,0)');bg.addColorStop(.5,'rgba(0,20,40,.20)');bg.addColorStop(1,'rgba(0,20,40,0)');cx.fillStyle=bg;cx.fillRect(x-34,0,68,vh);
+  cx.setLineDash([3,26]);cx.lineCap='round';cx.lineWidth=5;cx.strokeStyle=(g===1&&!lic)?'rgba(255,200,90,.85)':'rgba(255,255,255,.5)';cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,vh);cx.stroke();cx.setLineDash([]);cx.lineCap='butt';
+  for(let by=(-cyw%150+150)%150;by<vh;by+=150){const bob=Math.sin(S.t*2+by)*2;cx.fillStyle='#e8453c';cx.beginPath();cx.arc(x,by+bob,7,0,6.3);cx.fill();cx.fillStyle='#fff';cx.fillRect(x-7,by+bob-1.5,14,3);cx.strokeStyle='rgba(0,0,0,.35)';cx.lineWidth=1.5;cx.beginPath();cx.arc(x,by+bob,7,0,6.3);cx.stroke()}
+  if(vh>200){const lab=g===1?(lic?'Zona 2':'🔒 Zona 2 · requiere licencia'):'Zona '+(g+1);cx.font='bold 13px sans-serif';cx.textAlign='left';const tw=cx.measureText(lab).width+16;cx.fillStyle='rgba(8,24,44,.82)';cx.strokeStyle='#d9b45a';cx.lineWidth=1.5;const lx=x+10,ly=vh*.18;cx.beginPath();cx.roundRect?cx.roundRect(lx,ly-14,tw,24,8):cx.rect(lx,ly-14,tw,24);cx.fill();cx.stroke();cx.fillStyle='#ffe9a8';cx.fillText(lab,lx+8,ly+3)}}}
+ /* puerto: arena con espuma, muelle de tablones con postes, cuerdas, cajas y faroles */
+ const px=PORT.x-cxw,py=PORT.y-cyw;if(px>-400&&px<vw+400){const t=S.t;
+  const sg=cx.createLinearGradient(px-300,0,px,0);sg.addColorStop(0,'#b98f55');sg.addColorStop(.7,'#d9b97c');sg.addColorStop(1,'#e8d29a');cx.fillStyle=sg;cx.fillRect(px-300,py-520,300,1040);
+  cx.fillStyle='rgba(120,85,40,.16)';for(let k=0;k<70;k++){const q=Math.sin(k*91.7)*43758.5,f=q-Math.floor(q),q2=Math.sin(k*17.3)*9631.2,f2=q2-Math.floor(q2);cx.fillRect(px-290+f*270,py-500+f2*1000,2+f*3,2)}
+  const wet=cx.createLinearGradient(px-26,0,px+4,0);wet.addColorStop(0,'rgba(90,70,40,0)');wet.addColorStop(1,'rgba(90,70,40,.38)');cx.fillStyle=wet;cx.fillRect(px-26,py-520,30,1040);
+  for(let k=0;k<3;k++){const o=((t*.35+k*.33)%1);cx.strokeStyle='rgba(255,255,255,'+(.55*(1-o))+')';cx.lineWidth=3-k*.7;cx.beginPath();for(let y=-520;y<=520;y+=26){const X=px+4+o*16+Math.sin((y+py+t*30)*.05)*5;y==-520?cx.moveTo(X,py+y):cx.lineTo(X,py+y)}cx.stroke()}
+  for(let k=-4;k<=4;k++){const Y=py+k*50-8;cx.fillStyle='rgba(0,30,50,.28)';cx.fillRect(px-14,Y+7,92,16);
+   const wg=cx.createLinearGradient(0,Y,0,Y+16);wg.addColorStop(0,'#b4803f');wg.addColorStop(.5,'#9a6a32');wg.addColorStop(1,'#6e4a22');cx.fillStyle=wg;cx.fillRect(px-20,Y,90,16);
+   cx.fillStyle='rgba(255,230,170,.22)';cx.fillRect(px-20,Y,90,2);cx.strokeStyle='rgba(40,22,8,.55)';cx.lineWidth=1;cx.strokeRect(px-19.5,Y+.5,89,15);
+   cx.fillStyle='rgba(40,22,8,.55)';cx.fillRect(px-14,Y+6,3,3);cx.fillRect(px+58,Y+6,3,3)}
+  cx.fillStyle='#5a3a18';cx.fillRect(px+72,py-226,6,452);cx.fillStyle='#46301a';for(let k=-4;k<=4;k+=1){const Y=py+k*50;cx.fillStyle='#4a3216';cx.beginPath();cx.arc(px+75,Y+0,6.5,0,6.3);cx.fill();cx.fillStyle='#7a5a2e';cx.beginPath();cx.arc(px+74,Y-1,3.5,0,6.3);cx.fill()}
+  cx.strokeStyle='#d9c08a';cx.lineWidth=2.5;cx.beginPath();for(let k=-4;k<4;k++){const Y1=py+k*50,Y2=py+(k+1)*50;cx.moveTo(px+75,Y1);cx.quadraticCurveTo(px+86,(Y1+Y2)/2+6,px+75,Y2)}cx.stroke();
+  for(const k of[-3,2]){const X=px-120,Y=py+k*50;cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(X+3,Y+30,46,8);cx.fillStyle='#8a5a28';cx.fillRect(X,Y,44,34);cx.strokeStyle='#4a2c10';cx.lineWidth=2;cx.strokeRect(X+1,Y+1,42,32);cx.beginPath();cx.moveTo(X,Y);cx.lineTo(X+44,Y+34);cx.moveTo(X+44,Y);cx.lineTo(X,Y+34);cx.stroke()}
+  {const X=px-180,Y=py+3*50;cx.fillStyle='rgba(0,0,0,.25)';cx.beginPath();cx.ellipse(X+14,Y+30,18,6,0,0,6.3);cx.fill();cx.fillStyle='#7a4a20';cx.fillRect(X,Y-4,28,34);cx.strokeStyle='#d9b45a';cx.lineWidth=2.5;for(const yy of[2,18])cx.strokeRect(X,Y+yy,28,5)}
+  for(const k of[-4,4]){const X=px+75,Y=py+k*50-24,fl=.75+Math.sin(t*6+k)*.25;const rg=cx.createRadialGradient(X,Y,2,X,Y,60);rg.addColorStop(0,'rgba(255,214,120,'+(.55*fl)+')');rg.addColorStop(1,'rgba(255,214,120,0)');cx.fillStyle=rg;cx.fillRect(X-60,Y-60,120,120);cx.fillStyle='#2a1a0a';cx.fillRect(X-2,Y,4,24);cx.fillStyle='#ffd666';cx.beginPath();cx.arc(X,Y-2,6,0,6.3);cx.fill();cx.fillStyle='#fff3c0';cx.beginPath();cx.arc(X,Y-2,3,0,6.3);cx.fill()}
+  /* marineros, estibadores, red de pesca, barriles y fardos */
+  /* gente del puerto: los MISMOS ciudadanos (nv0–nv15) y mercaderes del juego; si aún no cargan, un respaldo sencillo */
+  const cit=(X,Y,v,dir,wk,sc)=>{sc=sc||1.9;const fr=wk?[1,2,3,2][Math.floor(S.t*6+v)&3]:1;let im=null;try{im=typeof nvGet=='function'?nvGet('nv'+(v&15)+'-'+dir+'-'+fr):null}catch(e){}
+   cx.fillStyle='rgba(0,0,0,.26)';cx.beginPath();cx.ellipse(X,Y+2,11*sc/1.9,4,0,0,6.3);cx.fill();
+   if(im){const sm=cx.imageSmoothingEnabled;cx.imageSmoothingEnabled=false;cx.drawImage(im,Math.round(X-16*sc),Math.round(Y-30*sc),32*sc,32*sc);cx.imageSmoothingEnabled=sm}
+   else{cx.fillStyle='#4a6aa8';cx.fillRect(X-6,Y-22,12,18);cx.fillStyle='#f0c9a0';cx.beginPath();cx.arc(X,Y-27,6,0,6.3);cx.fill()}};
+  const mer=(X,Y,nm)=>{let at=null;try{at=typeof srAtlas=='function'?srAtlas(nm):null}catch(e){}cx.fillStyle='rgba(0,0,0,.26)';cx.beginPath();cx.ellipse(X,Y+2,12,4,0,0,6.3);cx.fill();if(at){const sm=cx.imageSmoothingEnabled;cx.imageSmoothingEnabled=false;cx.drawImage(at.im,at.a[0],at.a[1],at.a[2],at.a[3],Math.round(X-at.a[2]*1.3),Math.round(Y-at.a[3]*2.4),at.a[2]*2.6,at.a[3]*2.6);cx.imageSmoothingEnabled=sm}};
+  const lane=(X0,Y0,X1,Y1,T0,sp,ph)=>{const u=((S.t*sp+ph)%2),f=u<1?u:2-u,dx=X1-X0,dy=Y1-Y0,fw=u<1;return{x:X0+dx*f,y:Y0+dy*f,d:Math.abs(dy)>=Math.abs(dx)?(fw?(dy>0?'down':'up'):(dy>0?'up':'down')):(fw?(dx>0?'right':'left'):(dx>0?'left':'right'))}};
+  /* peatones que van y vienen por el muelle y la arena */
+  const WALK=[[px+10,py-215,px+10,py+215,.05,.9,0],[px+30,py+210,px+30,py-210,.05,.8,1.1],[px+48,py-180,px+48,py+190,.05,1.1,.4],[px-60,py-230,px-60,py+230,0,.7,.6],[px-100,py+220,px-100,py-60,0,.9,.2],[px-30,py-100,px-210,py-100,0,.6,1.3],[px-30,py+120,px-230,py+120,0,.7,.5],[px-10,py-20,px-200,py+20,0,.5,.9],[px+20,py-60,px+20,py+60,0,.8,1.6],[px-150,py+190,px-30,py+150,0,.6,.1]];
+  WALK.forEach((w,i)=>{const q=lane(w[0],w[1],w[2],w[3],0,w[5]*.35,w[6]);cit(q.x,q.y,i*3+1,q.d,1)});
+  /* grupos charlando y trabajando */
+  [[px-205,py-60,7,'right'],[px-175,py-58,12,'left'],[px-150,py+40,4,'down'],[px-122,py+44,9,'left'],[px-190,py+120,2,'right'],[px-160,py+118,14,'left'],[px-80,py-190,5,'down'],[px-60,py+175,10,'up'],[px+45,py+88,13,'left'],[px+52,py-96,3,'left'],[px-215,py+205,6,'right']].forEach(g=>cit(g[0],g[1]+Math.sin(S.t*1.4+g[2])*.8,g[2],g[3],0));
+  /* estibadores que cargan cajas de la pila al muelle */
+  {const u=(S.t*.25)%1,x=px-120+(px+5-(px-120))*u,y=py+80;cit(x,y,8,'right',1);cx.fillStyle='#8a5a28';cx.fillRect(x-4,y-34,24,18);cx.strokeStyle='#3a2410';cx.lineWidth=1.5;cx.strokeRect(x-3.5,y-33.5,23,17)}
+  mer(px-190,py-30,'trader-basic-1');mer(px-125,py-42,'trader-priest-1');mer(px-250,py+170,'ruler-1');
+  cx.strokeStyle='rgba(235,225,190,.7)';cx.lineWidth=1.2;{const X=px-250,Y=py-210;for(let i=0;i<=6;i++){cx.beginPath();cx.moveTo(X+i*9,Y);cx.lineTo(X+i*9+4,Y+46);cx.stroke()}for(let j=0;j<=5;j++){cx.beginPath();cx.moveTo(X,Y+j*9);cx.lineTo(X+54,Y+j*9+4);cx.stroke()}cx.fillStyle='#8a5a28';cx.fillRect(X-3,Y-6,4,58);cx.fillRect(X+55,Y-6,4,58)}
+  for(const [bx,by] of[[px-200,py-3*50+10],[px-176,py-3*50+22],[px-110,py+3*50]]){cx.fillStyle='rgba(0,0,0,.25)';cx.beginPath();cx.ellipse(bx,by+14,13,4,0,0,6.3);cx.fill();cx.fillStyle='#8c5a28';cx.beginPath();cx.ellipse(bx,by,12,5,0,0,6.3);cx.fill();cx.fillRect(bx-12,by,24,16);cx.fillStyle='#a8703a';cx.beginPath();cx.ellipse(bx,by+16,12,5,0,0,6.3);cx.fill();cx.fillStyle='#8c5a28';cx.fillRect(bx-12,by,24,15);cx.strokeStyle='#3a2410';cx.lineWidth=2;cx.strokeRect(bx-12,by+3,24,2);cx.strokeRect(bx-12,by+11,24,2);cx.fillStyle='#b88a4a';cx.beginPath();cx.ellipse(bx,by,12,5,0,0,6.3);cx.fill();cx.stroke()}
+  {const X=px-250,Y=py+4*50-10;cx.fillStyle='#d9c08a';cx.beginPath();cx.ellipse(X+14,Y+10,17,10,0,0,6.3);cx.fill();cx.strokeStyle='#8a6a3a';cx.lineWidth=1.5;cx.stroke();cx.beginPath();cx.moveTo(X+2,Y+10);cx.lineTo(X+26,Y+10);cx.moveTo(X+14,Y+1);cx.lineTo(X+14,Y+19);cx.stroke()}
+  {const X=px-120,Y=py-4*50+10;cx.fillStyle='rgba(0,0,0,.2)';cx.fillRect(X+2,Y+34,76,6);cx.fillStyle='#7a3a2a';cx.fillRect(X,Y,76,34);cx.fillStyle='#e8d29a';cx.fillRect(X,Y+10,76,6);cx.fillStyle='#fff';cx.font='bold 12px sans-serif';cx.textAlign='center';cx.fillText('⚓ Capitanía',X+38,Y+27);cx.textAlign='center'}
+  /* carpa de comercio y botica del puerto (vista) + mercader */
+  {const X=px-250,Y=py-70,W=120,H=64;cx.fillStyle='rgba(0,0,0,.22)';cx.beginPath();cx.ellipse(X+W/2,Y+H+6,W*.62,9,0,0,6.3);cx.fill();
+   cx.fillStyle='#6a4a2a';cx.fillRect(X+4,Y+10,5,H-6);cx.fillRect(X+W-9,Y+10,5,H-6);cx.fillStyle='#caa46a';cx.fillRect(X+8,Y+26,W-16,H-22);
+   for(let i=0;i<8;i++){cx.fillStyle=i%2?'#f2ecd8':'#c8372d';cx.beginPath();cx.moveTo(X+i*W/8,Y+22);cx.lineTo(X+(i+1)*W/8,Y+22);cx.lineTo(X+W/2+(i-3.5)*3,Y-16);cx.closePath();cx.fill()}
+   for(let i=0;i<8;i++){cx.fillStyle=i%2?'#f2ecd8':'#c8372d';cx.beginPath();cx.arc(X+i*W/8+W/16,Y+22,W/16,0,Math.PI);cx.fill()}
+   cx.fillStyle='#d9b45a';cx.beginPath();cx.arc(X+W/2,Y-18,3.5,0,6.3);cx.fill();cx.fillRect(X+W/2-1,Y-30,2,12);cx.fillStyle='#e8453c';cx.beginPath();cx.moveTo(X+W/2+1,Y-30);cx.lineTo(X+W/2+16+Math.sin(S.t*4)*2,Y-26);cx.lineTo(X+W/2+1,Y-22);cx.fill();
+   cx.fillStyle='#8a5a28';cx.fillRect(X+12,Y+40,W-24,12);cx.fillStyle='#a8703a';cx.fillRect(X+12,Y+40,W-24,3);
+   const pots=['#e8453c','#4aa3ff','#6fd16a','#c06af0','#ffd666'];for(let i=0;i<5;i++){const bx=X+20+i*17;cx.fillStyle='rgba(255,255,255,.7)';cx.fillRect(bx+2,Y+31,5,4);cx.fillStyle=pots[i];cx.beginPath();cx.arc(bx+4.5,Y+38,5,0,6.3);cx.fill();cx.fillStyle='rgba(255,255,255,.55)';cx.beginPath();cx.arc(bx+3,Y+36,1.6,0,6.3);cx.fill()}
+   mer(X+W/2-4,Y+66,'trader-basic-1');cit(X+W+14,Y+62,11,'left',0);
+   cx.font='bold 12px sans-serif';cx.textAlign='center';const tl='🧪 Carpa de Botica y Comercio',tw=cx.measureText(tl).width+14;cx.fillStyle='rgba(8,24,44,.85)';cx.strokeStyle='#d9b45a';cx.lineWidth=1.5;cx.beginPath();cx.roundRect?cx.roundRect(X+W/2-tw/2,Y-52,tw,20,7):cx.rect(X+W/2-tw/2,Y-52,tw,20);cx.fill();cx.stroke();cx.fillStyle='#ffe9a8';cx.fillText(tl,X+W/2,Y-38)}
+  cx.font='bold 16px sans-serif';cx.textAlign='center';const lt='⚓ Puerto de Silk Road',tw2=cx.measureText(lt).width+24;cx.fillStyle='rgba(8,24,44,.85)';cx.strokeStyle='#d9b45a';cx.lineWidth=2;cx.beginPath();cx.roundRect?cx.roundRect(px-40-tw2/2,py-96,tw2,32,10):cx.rect(px-40-tw2/2,py-96,tw2,32);cx.fill();cx.stroke();cx.fillStyle='#ffe9a8';cx.fillText(lt,px-40,py-74);cx.textAlign='left'}
  /* continente */
  const ex=COAST+60-cxw;if(ex<vw+100){const g=cx.createLinearGradient(ex,0,ex+400,0);g.addColorStop(0,'#cfe9f7');g.addColorStop(1,'#ffffff');cx.fillStyle='rgba(190,235,250,.45)';cx.fillRect(ex-70,0,(SWD-COAST)+500,vh);cx.fillStyle=g;cx.beginPath();cx.moveTo(ex,0);for(let y=0;y<=vh+60;y+=60)cx.lineTo(ex+Math.sin((y+cyw)*.02)*22,y);cx.lineTo(ex+700,vh);cx.lineTo(ex+700,0);cx.fill();cx.fillStyle='#456';cx.font='bold 15px sans-serif';cx.fillText('Continente Perdido',Math.max(10,ex+30),vh/2)}
  /* estela */
@@ -990,7 +1051,7 @@ function forja(){const old=document.getElementById('istalk');if(old)old.remove()
  d.querySelector('#isx').onclick=()=>d.remove();d.querySelectorAll('button[data-n]').forEach(b=>b.onclick=()=>{const f=FORJA[+b.dataset.n];if(P.gold<f[2]||!Object.keys(f[1]).every(k=>(P.fd[k]|0)>=f[1][k]))return;P.gold-=f[2];for(const k in f[1])P.fd[k]-=f[1][k];P.fd[f[0]]=Math.min(9999,(P.fd[f[0]]|0)+1);toast(MATS[f[0]][0]+' ¡Forjaste '+MATS[f[0]][1]+'!',3500);try{save()}catch(e){}forja()})}
 function isTick(dt){if(!ISM.on)return;const D=ISM.g,rx=DG.rx,ry=DG.ry;if(P.x<rx*T-T||P.x>(rx+FW+1)*T||P.y<ry*T-T||P.y>(ry+FH+1)*T){dgSet(0,0,1,0);return}
  DG.ft=(DG.ft||0)-dt;if(DG.ft<=0){DG.ft=.5;try{dgReveal()}catch(e){}}
- ISM.tk-=dt;if(ISM.tk<=0){ISM.tk=.25;try{tqCheck();tqHud()}catch(e){}const dx=P.x-(rx+OX+D.dockPt.x)*T-16,dy=P.y-(ry+OY+D.dockPt.y)*T-16,nd=Math.hypot(dx,dy)<110,nn=Math.hypot(P.x-(rx+OX+D.npc.x)*T-16,P.y-(ry+OY+D.npc.y)*T-16)<120;if(ISM.ui){ISM.ui.z.hidden=!nd||modal;ISM.ui.t.hidden=!nn||modal;ISM.ui.t.textContent='💬 Hablar con '+ISM.cfg.npc[0]}}}
+ ISM.tk-=dt;if(ISM.tk<=0){ISM.tk=.25;try{if(ISM.i&&ISM.i.g!==1&&!(ISM.cfg&&ISM.cfg.city)&&!LIC()&&(!ISM.lx||Date.now()-ISM.lx>9000)){ISM.lx=Date.now();toast('⏳ Tu licencia venció: vuelves al barco. Renueva tu VIP o Combo Cazador para explorar esta isla.',6000);setTimeout(()=>{try{isLeave()}catch(e){}},1800)}}catch(e){}try{tqCheck();tqHud()}catch(e){}const dx=P.x-(rx+OX+D.dockPt.x)*T-16,dy=P.y-(ry+OY+D.dockPt.y)*T-16,nd=Math.hypot(dx,dy)<110,nn=Math.hypot(P.x-(rx+OX+D.npc.x)*T-16,P.y-(ry+OY+D.npc.y)*T-16)<120;if(ISM.ui){ISM.ui.z.hidden=!nd||modal;ISM.ui.t.hidden=!nn||modal;ISM.ui.t.textContent='💬 Hablar con '+ISM.cfg.npc[0]}}}
 function isLeave(){if(!ISM.on)return;ISM.toSea=1;dgSet(0,0,1,0)}
 function isAfter(){try{for(const kd of ['c','k']){const q=tqSt(kd);if(q.a){q.a=0;q.k=0;q.sp=null;toast('🏴‍☠️ Zarpaste: el reto del tesoro se canceló',3000)}}const h=document.getElementById('tqhud');if(h)h.hidden=true}catch(e){}const ret=ISM.ret,ship=ISM.ship,i=ISM.i,sea=ISM.toSea;ISM.on=0;ISM.toSea=0;window.ISLR=null;if(ISM.ui){ISM.ui.z.hidden=true;ISM.ui.t.hidden=true}const o=document.getElementById('istalk');if(o)o.remove();
  if(ret){P.x=ret.x;P.y=ret.y;P.dir='down';try{if(typeof MD!='undefined'){MD.x=P.x;MD.y=P.y+20}if(typeof PD!='undefined'){PD.x=P.x;PD.y=P.y+20}}catch(e){}}
@@ -999,14 +1060,14 @@ function isBack(cx,cy,now){g.fillStyle=PAL[ISM.cfg.pal].w;g.fillRect(0,0,VW,VH);
  g.fillStyle='rgba(255,255,255,.10)';for(let k=0;k<26;k++){const x=((k*137+now*18)%(VW+80))-40,y=((k*91+Math.sin(now*.7+k)*10)%(VH+40));g.fillRect(x,y,18,2)}
  const fx=ISM.cfg.fx;if(fx=='rain'){g.strokeStyle='rgba(200,225,255,.4)';g.lineWidth=1;g.beginPath();for(let k=0;k<90;k++){const x=((k*97+now*240)%(VW+60))-30,y=((k*57+now*620)%(VH+40))-20;g.moveTo(x,y);g.lineTo(x-4,y+14)}g.stroke();g.fillStyle='rgba(40,60,80,.12)';g.fillRect(0,0,VW,VH)}else if(fx=='ash'){g.fillStyle='rgba(60,40,36,.14)';g.fillRect(0,0,VW,VH);g.fillStyle='rgba(220,200,190,.55)';for(let k=0;k<70;k++){const x=((k*113+now*30+Math.sin(now+k)*20)%(VW+40))-20,y=((k*71+now*55)%(VH+30))-10;g.fillRect(x,y,2,2)}}else if(fx=='heat'){g.fillStyle='rgba(255,190,90,.10)';g.fillRect(0,0,VW,VH);g.fillStyle='rgba(255,255,255,.07)';for(let k=0;k<12;k++){const y=(k*59+now*20)%VH;g.fillRect(0,y+Math.sin(now*3+k)*3,VW,2)}}else if(fx=='snow'){g.fillStyle='rgba(200,225,245,.16)';g.fillRect(0,0,VW,VH);g.fillStyle='rgba(255,255,255,.85)';for(let k=0;k<110;k++){const x=((k*89+now*28+Math.sin(now*.8+k)*25)%(VW+40))-20,y=((k*61+now*70)%(VH+30))-10;g.fillRect(x,y,k%3?2:3,k%3?2:3)}}else if(fx=='gfog'){g.fillStyle='rgba(150,200,170,.26)';g.fillRect(0,0,VW,VH);for(let k=0;k<7;k++){const x=((k*190+now*12)%(VW+300))-150,y=(k*83)%VH;g.fillStyle='rgba(190,235,210,.15)';g.beginPath();g.ellipse(x,y,170,50,0,0,6.3);g.fill()}}else if(fx=='fog'){g.fillStyle='rgba(215,230,225,.28)';g.fillRect(0,0,VW,VH);for(let k=0;k<7;k++){const x=((k*190+now*14)%(VW+300))-150,y=(k*83)%VH;g.fillStyle='rgba(235,245,240,.16)';g.beginPath();g.ellipse(x,y,170,50,0,0,6.3);g.fill()}}
  const D=ISM.g,nx=(DG.rx+OX+D.npc.x)*T+16-cx,ny=(DG.ry+OY+D.npc.y)*T+16-cy;if(nx>-40&&nx<VW+40&&ny>-60&&ny<VH+40){const nm=ISM.cfg.npc;g.font='24px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(nm[1],nx,ny);g.font='bold 11px Georgia,serif';g.fillStyle='#000';g.fillText(nm[0],nx+1,ny-23);g.fillStyle='#ffe9a8';g.fillText(nm[0],nx,ny-24)}}
-function land(i){if(!S)return;const ret=RET||{x:P.x,y:P.y},ship=S.ship;close();isEnter(i,ret,ship)}
+function land(i){if(!S)return;if(i.g!==1&&!LIC()&&!(S.lapR&&i.walk&&i.walk.city)){toast('🔒 Esta isla necesita licencia de navegación: VIP o Combo Cazador. Las islas del primer anillo (Nv 15–22) son gratis.',5000);return}const ret=RET||{x:P.x,y:P.y},ship=S.ship;close();isEnter(i,ret,ship)}
 /* ============ v554 · MAPAMUNDI 2: Sericia ARRIBA · el mar EN MEDIO · Hrímland ABAJO ============
    · Los dos continentes salen con su mapa REAL (1400×900 casillas, mp-seda.webp y mp-hrim.webp): 1 casilla = 1 unidad del mapa.
    · El mar va girado 90°: en el juego se navega de oeste (puerto de zarpe) a este (costa de Hrímland); aquí ese rumbo va de ARRIBA a ABAJO
      y las 6 zonas son franjas horizontales (de la Costa de Jade, junto a Sericia, a los Hielos del Umbral, junto a Hrímland).
    · Ubicación EXACTA: cada isla, puerto, costa, ciudad y astillero está en su coordenada real (mar → ws(x,y); continente → wc(S,casilla)).
    · Las islas se dibujan con la misma forma, semilla y detalles que en el mar (se ven girados con él) y cada ficha dice lo que tiene. */
-const WK=.3,WW=2000,WC1={x:300,y:330,w:1400,h:900},WSX=(WW-SHT*WK)/2,WSY=WC1.y+WC1.h+90,WCN={x:300,y:WSY+SWD*WK+90,w:1400,h:900},WH=WCN.y+WCN.h+330,WZ1=24;
+const WK=.3/F,WW=2000,WC1={x:300,y:330,w:1400,h:900},WSX=(WW-SHT*WK)/2,WSY=WC1.y+WC1.h+90,WCN={x:300,y:WSY+SWD*WK+90,w:1400,h:900},WH=WCN.y+WCN.h+330,WZ1=24;
 const ws=(x,y)=>[WSX+(SHT-y)*WK,WSY+x*WK];
 const wc=(S,tx,ty)=>[S.x+tx/1400*S.w,S.y+ty/900*S.h];
 const CITY1=[["Chang'an",80,780],['Dunhuang',300,670],['Turfan',530,740],['Kashgar',730,560],['Bukhara',930,640],['Samarkand',1100,440],['Bagdad',1240,260],['Constantinopla',1330,100],['Lanzhou',175,500],['Lhasa',610,270],['Persépolis',1010,790],['Antioquía',1210,570]];
@@ -1249,7 +1310,7 @@ function wLayout(){const o=[];
  CITYN.forEach(([n,x,y])=>{const p=wc(WCN,x,y);o.push({k:'c',n,x:p[0],y:p[1],tx:x,ty:y,m:1})});
  [AST1,AST2].forEach(a=>{const p=wc(a[4]?WCN:WC1,a[0],a[1]);o.push({k:'a',n:'⚓ '+a[2],x:p[0],y:p[1],tx:a[0],ty:a[1],a,m:a[4]})});
  {const p=ws(PORT.x,PORT.y);o.push({k:'p',n:'⚓ Puerto de zarpe',x:p[0],y:p[1]});const q=ws(COAST,PORT.y);o.push({k:'q',n:'🧊 Costa de Hrímland',x:q[0],y:q[1]})}
- IS.forEach((i,k)=>{const p=ws(i.x,i.y);o.push({k:'i',n:i.n,x:p[0],y:p[1],r:i.R*WK*1.3,i,idx:k+1})});
+ IS.forEach((i,k)=>{const p=ws(i.x,i.y);o.push({k:'i',n:i.n,x:p[0],y:p[1],r:i.R*WK*F*1.3,i,idx:k+1})});
  return o}
 /* ---- ficha de cada punto ---- */
 const WSHIP=()=>Object.keys(SHP).map(k=>SHP[k]);
@@ -1337,16 +1398,16 @@ function worldDraw(c,V,env){env=env||{};V.env=env;const U=wFit(c),g=c.getContext
  g.setLineDash([12*P1,10*P1]);g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=1.3*P1;for(let k=0;k<=6;k++){const y=zy+(R0+k*RW)*WK;g.beginPath();g.moveTo(zx+8,y);g.lineTo(zx+sw-8,y);g.stroke()}g.setLineDash([]);
  g.save();g.font='bold 40px Georgia,serif';g.textBaseline='middle';g.fillStyle='rgba(255,255,255,.12)';RING.forEach((rg,k)=>{const y=zy+(R0+(k+.5)*RW)*WK,t=rg.n.toUpperCase(),a=[...t].map(ch=>g.measureText(ch).width),tot=a.reduce((p,q)=>p+q,0)+11*(t.length-1);let xx=zx+sw/2-tot/2;g.textAlign='left';[...t].forEach((ch,j)=>{g.fillText(ch,xx,y);xx+=a[j]+11})});g.restore();
  /* muelle del puerto de zarpe (la misma huella que en el mar: 1040×300, con los 9 pilotes hacia el agua) */
- {const a=ws(PORT.x,PORT.y),px0=a[0]-520*WK,py0=zy+20*WK,pw=1040*WK,ph=300*WK;
+ {const a=ws(PORT.x,PORT.y),px0=a[0]-520*WK*F,py0=zy+20*WK*F,pw=1040*WK*F,ph=300*WK*F;
   g.save();g.shadowColor='rgba(0,0,0,.4)';g.shadowBlur=10*U;g.shadowOffsetY=3*U;rr(px0,py0,pw,ph,8);g.fillStyle='#caa46a';g.fill();g.restore();
   const gp=g.createLinearGradient(0,py0,0,py0+ph);gp.addColorStop(0,'#e6cb92');gp.addColorStop(1,'#b98f55');rr(px0,py0,pw,ph,8);g.fillStyle=gp;g.fill();
   g.strokeStyle='rgba(90,55,20,.30)';g.lineWidth=P1;for(let y=py0+8;y<py0+ph-2;y+=8){g.beginPath();g.moveTo(px0+3,y);g.lineTo(px0+pw-3,y);g.stroke()}
-  g.fillStyle='#8a6a3a';for(let k=-4;k<=4;k++)g.fillRect(a[0]+k*50*WK-8*WK,zy+300*WK-6,16*WK,70*WK+6);
+  g.fillStyle='#8a6a3a';for(let k=-4;k<=4;k++)g.fillRect(a[0]+k*50*WK*F-8*WK*F,zy+300*WK*F-6,16*WK*F,70*WK*F+6);
   rr(px0,py0,pw,ph,8);g.strokeStyle='rgba(60,35,10,.6)';g.lineWidth=1.4*P1;g.stroke()}
  /* islas: sombra, dibujo girado con el mar y aro dorado si ya las visitaste */
  const d=env.disc||{};
- for(const d_ of wDecor()){const P=ws(d_.x,d_.y);if(!vis(P[0],P[1],d_.R*WK*3))continue;const rg=RING[d_.g-1],n=d_.pts.length;g.beginPath();for(let a=0;a<=n;a++){const an=a/n*Math.PI*2,rr=d_.R*WK*1.3*d_.pts[a%n];a?g.lineTo(P[0]+Math.cos(an)*rr,P[1]+Math.sin(an)*rr):g.moveTo(P[0]+rr,P[1])}g.closePath();g.fillStyle='rgba(232,217,166,.55)';g.fill();g.save();g.translate(P[0],P[1]);g.scale(.72,.72);g.translate(-P[0],-P[1]);g.beginPath();for(let a=0;a<=n;a++){const an=a/n*Math.PI*2,rr=d_.R*WK*1.3*d_.pts[a%n];a?g.lineTo(P[0]+Math.cos(an)*rr,P[1]+Math.sin(an)*rr):g.moveTo(P[0]+rr,P[1])}g.closePath();g.fillStyle=rg.c;g.globalAlpha=.7;g.fill();g.restore();g.globalAlpha=1}
- for(const o of WLAY){if(o.k!='i')continue;const i=o.i,rm=i.R*WK*1.65,bs=Math.min(5,Math.max(1,4.2*U/(rm*sc)));o.bs=bs;if(!vis(o.x,o.y,rm*bs*2))continue;const sp=wIsl(i),kn=d[i.id],vs=d['v'+i.id];
+ for(const d_ of wDecor()){const P=ws(d_.x,d_.y);if(!vis(P[0],P[1],d_.R*WK*F*3))continue;const rg=RING[d_.g-1],n=d_.pts.length;g.beginPath();for(let a=0;a<=n;a++){const an=a/n*Math.PI*2,rr=d_.R*WK*F*1.3*d_.pts[a%n];a?g.lineTo(P[0]+Math.cos(an)*rr,P[1]+Math.sin(an)*rr):g.moveTo(P[0]+rr,P[1])}g.closePath();g.fillStyle='rgba(232,217,166,.55)';g.fill();g.save();g.translate(P[0],P[1]);g.scale(.72,.72);g.translate(-P[0],-P[1]);g.beginPath();for(let a=0;a<=n;a++){const an=a/n*Math.PI*2,rr=d_.R*WK*F*1.3*d_.pts[a%n];a?g.lineTo(P[0]+Math.cos(an)*rr,P[1]+Math.sin(an)*rr):g.moveTo(P[0]+rr,P[1])}g.closePath();g.fillStyle=rg.c;g.globalAlpha=.7;g.fill();g.restore();g.globalAlpha=1}
+ for(const o of WLAY){if(o.k!='i')continue;const i=o.i,rm=i.R*WK*F*1.65,bs=Math.min(5,Math.max(1,4.2*U/(rm*sc)));o.bs=bs;if(!vis(o.x,o.y,rm*bs*2))continue;const sp=wIsl(i),kn=d[i.id],vs=d['v'+i.id];
   {const sx=o.x+3*bs,sy=o.y+6*bs,sr=rm*bs*1.05,gr=g.createRadialGradient(sx,sy,sr*.35,sx,sy,sr);gr.addColorStop(0,'rgba(0,22,40,.20)');gr.addColorStop(.7,'rgba(0,22,40,.08)');gr.addColorStop(1,'rgba(0,22,40,0)');g.fillStyle=gr;g.beginPath();g.arc(sx,sy,sr,0,7);g.fill()}
   g.save();g.translate(o.x,o.y);g.globalAlpha=kn||vs?1:.66;if(sp.real){const dw=2.3*rm*bs*sp.kw,dh=dw*sp.c.height/sp.c.width;g.drawImage(sp.c,-dw/2,-dh/2,dw,dh)}else{const S2=sp.L*WK*bs*1.5;g.drawImage(sp.c,-S2/2,-S2/2,S2,S2)}g.restore();
   if(vs){g.strokeStyle='rgba(255,224,138,.95)';g.lineWidth=2.2*P1;g.beginPath();g.arc(o.x,o.y,rm*bs*1.45,0,7);g.stroke()}
@@ -1375,7 +1436,7 @@ function worldDraw(c,V,env){env=env||{};V.env=env;const U=wFit(c),g=c.getContext
  for(const o of WLAY){if(o.k!='c'&&o.k!='a'&&o.k!='p'&&o.k!='q')continue;if(!vis(o.x,o.y,80))continue;
   if(o.k=='c'&&bigC)tx(o.n,o.x,o.y-9*P1,10.5,'#ffe9a8',1);else if(o.k=='a'&&bigC)tx(o.n,o.x,o.y-9*P1,10,'#ffd666',1);else if(o.k=='p'&&sc/U>.1)tx('Puerto de zarpe',o.x,o.y-12*P1,10,'#ffe9a8',1);else if(o.k=='q'&&sc/U>.1)tx('Costa de Hrímland',o.x,o.y-12*P1,10,'#e8f8ff',1)}
  /* nombres de islas (y su material y nivel cuando te acercas) */
- for(const o of WLAY){if(o.k!='i')continue;const i=o.i,bs=o.bs||1,rm=i.R*WK*1.65;if(!vis(o.x,o.y,rm*bs*2.5))continue;const rpx=rm*bs*sc/U,kn=d[i.id],vs=d['v'+i.id];
+ for(const o of WLAY){if(o.k!='i')continue;const i=o.i,bs=o.bs||1,rm=i.R*WK*F*1.65;if(!vis(o.x,o.y,rm*bs*2.5))continue;const rpx=rm*bs*sc/U,kn=d[i.id],vs=d['v'+i.id];
   if(rpx>=24){const bx=o.x+rm*bs*.78,by=o.y-rm*bs*.7,br=Math.max(7*P1,rm*bs*.26);g.fillStyle='rgba(30,16,4,.78)';g.beginPath();g.arc(bx,by,br,0,7);g.fill();g.strokeStyle='#f0d890';g.lineWidth=1.4*P1;g.stroke();g.font=Math.round(br*1.25)+'px serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(i.mat.split(' ')[0],bx,by+br*.06);g.textBaseline='alphabetic'}
   const ly=o.y+rm*bs*1.55+12*P1;
   if(rpx>=8){tx((vs?'✓ ':'')+i.n,o.x,ly,rpx>=26?11.5:9.5,vs?'#ffe08a':kn?'#fff':'#a9c3d1',1);if(rpx>=26)tx('Nv '+i.lv[0]+'–'+i.lv[1]+' · '+i.th,o.x,ly+14*P1,9,'#bff0ff',0)}
@@ -1413,6 +1474,6 @@ function worldPick(V,sx,sy){if(!WLAY)WLAY=wLayout();const env=V.env||{},wx=(sx-V
   if(r>=7)return{n:'🧊 Aguas de la costa',t:'Último tramo antes de Hrímland: solo llega el 🏴‍☠️ Galeón'};
   const rg=RING[r-1],sh=WSHIP().find(s=>s.reach>=r);return{n:'🌊 '+rg.n,t:'Zona '+r+' · mobs Nv '+rg.lv[0]+'–'+rg.lv[1]+' · clima '+rg.mod+' · llegas con '+sh.ic+' '+sh.n}}
  return null}
-window.SEAW={isl:()=>IS.map(i=>[i.n,i.x,i.y,i.R,i.g]),pend:()=>WRQ.length+(WRB?0:0),real:()=>Object.keys(WRD).length,draw:worldDraw,pick:worldPick,home:worldHome,me:worldMe,leave:worldLeave,w:WW,h:WH,zr:[1,WZ1]};
-window.SEA={v:480,hd:{isSpr,hutHD,STHD,LM},ion:()=>ISM.on,isSetup,isTick,isAfter,isBack,isKill,land,open,close,islands:IS,cont:CONT,ism:()=>ISM,cities:CITIES,cityNear,cont2:CONT2,cont3:CONT3,cont4:CONT4,forja,ships:SHP,openTs:Date.UTC(2027,6,21,16,0,0)};
+window.SEAW={k:WK,H:SHT,isl:()=>IS.map(i=>[i.n,i.x,i.y,i.R,i.g]),pend:()=>WRQ.length+(WRB?0:0),real:()=>Object.keys(WRD).length,draw:worldDraw,pick:worldPick,home:worldHome,me:worldMe,leave:worldLeave,w:WW,h:WH,zr:[1,WZ1]};
+window.SEA={v:484,hd:{isSpr,hutHD,STHD,LM},ion:()=>ISM.on,isSetup,isTick,isAfter,isBack,isKill,land,open,close,islands:IS,cont:CONT,ism:()=>ISM,cities:CITIES,cityNear,cont2:CONT2,cont3:CONT3,cont4:CONT4,forja,ships:SHP,openTs:Date.UTC(2027,6,21,16,0,0)};
 })();

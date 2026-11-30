@@ -195,7 +195,7 @@ ops['trade.ok']=(u,m)=>{const t=trGet(u,m);if(!t||t.st!=='open')return{e:'El tra
 const h32=n=>{n=Math.imul(n^61,0x9e3779b1)^(n>>>15);n=Math.imul(n^(n>>>13),0x85ebca6b);return(n^(n>>>16))>>>0};
 const drh=st=>{let n=0;for(let i=0;i<st.length;i++)n=Math.imul(n^st.charCodeAt(i),16777619)>>>0;return h32(n)};
 const ZZW=4*3600e3,ZZHP=i=>1e8+5e6*i;
-ops['zz.claim']=(u,m)=>{const key=String(m.k||''),mt=/^Z(\d+)-(\d{4})-(\d{1,2})$/.exec(key);if(!mt)return{e:'Evento no válido'};const i=+mt[1],y=+mt[2],mo=+mt[3]-1;if(![1,4,8].includes(i)||mo<0||mo>11||int(m.i,0,11,-1)!==i)return{e:'Evento no válido'};
+ops['zz.claim']=(u,m)=>{const key=String(m.k||''),mt=/^Z(\d+)-(\d{4})-(\d{1,2})$/.exec(key);if(!mt)return{e:'Evento no válido'};const i=+mt[1],y=+mt[2],mo=+mt[3]-1;if(![0,1,2,4,8,9,10].includes(i)||mo<0||mo>11||int(m.i,0,11,-1)!==i)return{e:'Evento no válido'};
  const day=1+i*2+drh('zd'+key)%2,hr=13+drh('zh'+key)%10,mi=drh('zm'+key)%60,start=Date.UTC(y,mo,day,hr,mi,0),t=now();if(t<start||t>start+ZZW+15*60e3)return{e:'Ese evento ya no está activo'};
  const a=E.acct(u);a.zzc=a.zzc||{};if(a.zzc[key])return{e:'Ya reclamaste este evento'};const hp=ZZHP(i);let tot=0,mine=0;const seen=new Set();
  for(const id in col('dragon')){const d=col('dragon')[id];if(!d||d.ev!==key||typeof d.u!=='string'||id!==key+'_'+d.u||seen.has(d.u)||!Object.prototype.hasOwnProperty.call(S.ECO.acc,d.u)||!S.ECO.acc[d.u].nm)continue;seen.add(d.u);const v=Math.min(hp,Math.max(0,+d.d||0));tot+=v;if(d.u===u)mine=v}

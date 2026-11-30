@@ -10,9 +10,9 @@ const TW=1400,PS=60,WEEK=+process.env.TERR_WEEK_MS||7*DAY,HPK=+process.env.TERR_
 const PLOTS=[[150,660],[380,715],[755,700],[960,490],[580,590],[1170,360],[350,330],[625,395],[1080,620],[720,290],[315,25],[855,120],[870,315],[460,130],[840,510],[470,325],[440,10],[1320,725],[790,815],[385,510]];
 /* tamaños: lado, miembros mínimos, 💎 del plano de territorio, oro de reclamo (del tesoro), tributo MENSUAL = % del tesoro (con mínimo), vida de la Bandera, puntos de poder */
 /* v438: costos rebajados para un juego que empieza: planos de territorio 15/40/90 → 8/20/45 💎 · tributo 3/5/8 % (mín. 20k/80k/250k) → 2/3/5 % (mín. 10k/40k/120k) · y el PRIMER MES sin tributo (GRACE) */
-const SZ={p:{n:'Pequeño',s:24,min:5,gems:8,gold:100000,pct:2,mn:10000,core:30000,pts:100},
- m:{n:'Mediano',s:40,min:50,gems:20,gold:400000,pct:3,mn:40000,core:60000,pts:300},
- g:{n:'Grande',s:60,min:150,gems:45,gold:1200000,pct:5,mn:120000,core:120000,pts:600}};
+const SZ={p:{n:'Pequeño',s:24,min:5,gems:3,gold:100000,pct:2,mn:10000,core:30000,pts:100},
+ m:{n:'Mediano',s:40,min:50,gems:7,gold:400000,pct:3,mn:40000,core:60000,pts:300},
+ g:{n:'Grande',s:60,min:150,gems:16,gold:1200000,pct:5,mn:120000,core:120000,pts:600}};
 const GRACE=+process.env.TERR_GRACE_MS||4*WEEK;
 if(process.env.TERR_GOLDK!=null)for(const k in SZ)SZ[k].gold=Math.round(SZ[k].gold*+process.env.TERR_GOLDK);
 if(process.env.TERR_MIN!=null)for(const k in SZ)SZ[k].min=+process.env.TERR_MIN;/* (variable de prueba) */
@@ -23,7 +23,8 @@ const PC={W:{n:'Muro',hp:9000,m:{mad:2,pie:2},t:5},G:{n:'Puerta',hp:12000,m:{mad
 const BP={muroH:{n:'Muralla horizontal (5)',plan:'muro',w:5,h:1,f:(x,y)=>'W'},muroV:{n:'Muralla vertical (5)',plan:'muro',w:1,h:5,f:()=>'W'},
  puerta:{n:'Puerta',plan:'puerta',w:1,h:1,f:()=>'G'},torre:{n:'Torre',plan:'torre',w:1,h:1,f:()=>'T'},
  casa:{n:'Casa (5×4)',plan:'casa',w:5,h:4,f:(x,y)=>(x===0||y===0||x===4||y===3)?((x===2&&y===3)?'d':'h'):null}};
-const PLAN={muro:{n:'Muralla',gems:3},puerta:{n:'Puerta',gems:2},torre:{n:'Torre',gems:5},casa:{n:'Casa',gems:8}};   /* v438: 8/5/12/18 → 3/2/5/8 💎 (una sola vez por gremio) */
+/* v557: planos -65 % (mín. 1 💎): territorio 8/20/45 → 3/7/16 · muralla 3→1, puerta 2→1, torre 5→2, casa 8→3 */
+const PLAN={muro:{n:'Muralla',gems:1},puerta:{n:'Puerta',gems:1},torre:{n:'Torre',gems:2},casa:{n:'Casa',gems:3}};   /* v438: 8/5/12/18 → 3/2/5/8 💎 (una sola vez por gremio) */
 const HITDMG=lv=>12+Math.floor(lv/2),HITGAP=800,LOOT=.10,LOOTMAX=500000,RESMIN=60,AL_GAP=20000;
 const err=e=>({e});const W=()=>S.world;
 const G=()=>ECO.guilds||{};
@@ -77,18 +78,27 @@ function view(u){const gid=gidOf(u),g=gOf(gid),a=E.acct(u),r=rankOf(g,u),id=g?te
   o.mine={id:+id,sz:t.sz,pcs:Object.keys(t.pcs).length,gh:ghl.length,need,area:ar,core:f?[f[1][1],f[1][4]]:null,next:t.next,week,debt:t.debt|0,warn:t.warn|0,min:s.min,pw:power(g)}}
  return o}
 const weekly=(t,g)=>{const s=SZ[t.sz];return Math.max(Math.round(s.mn/4),Math.round((g.bank||0)*s.pct/100/4))};
+/* v557: PUEBLITO PREFABRICADO (13×13, gratis al reclamar): muralla con 4 torres en las esquinas, puerta al sur, 2 casas y la Bandera al centro.
+   Las celdas sólidas del terreno se saltan. El plano sigue siendo obligatorio para construir más. Vida de piezas = la de siempre. */
+const TOWN=13;
+function buildTown(i,t,c,ar,by){const h=(TOWN-1)/2;let ox=c[0]-h,oy=c[1]-h;ox=Math.max(ar.x0,Math.min(ar.x1-TOWN+1,ox));oy=Math.max(ar.y0,Math.min(ar.y1-TOWN+1,oy));let n=0;
+ const put=(lx,ly,k)=>{const x=ox+lx,y=oy+ly;if(x<ar.x0||x>ar.x1||y<ar.y0||y>ar.y1)return;if(t.pcs[key(x,y)])return;if(W().tsolid(x,y))return;putPiece(i,t,x,y,k,by);n++};
+ for(let a=0;a<TOWN;a++){const e=a===0||a===TOWN-1;for(const [lx,ly] of [[a,0],[a,TOWN-1],[0,a],[TOWN-1,a]]){const corner=(lx===0||lx===TOWN-1)&&(ly===0||ly===TOWN-1);if(ly===TOWN-1&&lx===h)put(lx,ly,'G');else put(lx,ly,corner?'T':'W')}}
+ for(const hx of [1,7])for(let yy=0;yy<BP.casa.h;yy++)for(let xx=0;xx<BP.casa.w;xx++){const k=BP.casa.f(xx,yy);if(k)put(hx+xx,1+yy,k)}
+ return n}
 const ops={};
 ops['tr.me']=u=>view(u);
 ops['tr.claim']=(u,m)=>{const gid=gidOf(u),g=gOf(gid),i=Math.floor(+m.plot),sz=String(m.sz||'');if(!g||g.leader!==u)return err('Solo el líder del gremio reclama territorios');
  if(!(i>=0&&i<PLOTS.length)||!SZ[sz])return err('Tierra o tamaño no válido');if(terrOfG(gid)!=null)return err('Tu gremio ya tiene un territorio');if(TT[i])return err('Esa tierra ya tiene dueño');
  const r=RS[i];if(r&&r.until>now()&&r.g!==gid)return err('Reservada unos minutos para el gremio que destruyó su Bandera');
+ if(!(Array.isArray(m.ck)&&m.ck.length>=4&&m.ck.slice(0,4).every(v=>v===1||v===true)))return err('Firma el contrato: marca las 4 casillas');
  const s=SZ[sz];if(nMem(g)<s.min)return err('Para el tamaño '+s.n+' necesitas '+s.min+' miembros (tienes '+nMem(g)+')');
  if((g.bank|0)<s.gold)return err('El tesoro necesita '+s.gold+' 🪙 (tiene '+(g.bank|0)+')');const a=E.acct(u);
  if(!E.spendGems(a,s.gems,false,'Plano de territorio '+s.n))return err('Te faltan '+(s.gems-E.gTot(a))+' 💎 para el plano');
  g.bank-=s.gold;delete RS[i];const t=TT[i]={g:gid,sz,ts:now(),pcs:{},gh:{},next:now()+GRACE,debt:0,warn:0};
  const ar=area(i,sz);let cx=Math.floor((ar.x0+ar.x1)/2),cy=Math.floor((ar.y0+ar.y1)/2),best=null;
  for(let d=0;d<12&&!best;d++)for(let yy=cy-d;yy<=cy+d&&!best;yy++)for(let xx=cx-d;xx<=cx+d;xx++){if(Math.max(Math.abs(xx-cx),Math.abs(yy-cy))!==d)continue;if(!W().tsolid(xx,yy)){best=[xx,yy];break}}
- const c=best||[cx,cy];putPiece(i,t,c[0],c[1],'F',a.nm);glog(g,'🏰 '+(a.nm||'El líder')+' reclamó Tierra '+(i+1)+' ('+s.n+') por '+s.gold+' 🪙');
+ const c=best||[cx,cy];putPiece(i,t,c[0],c[1],'F',a.nm);const nt=buildTown(i,t,c,ar,'Pueblo');glog(g,'🏰 '+(a.nm||'El líder')+' reclamó Tierra '+(i+1)+' ('+s.n+') por '+s.gold+' 🪙 · pueblito listo ('+nt+' piezas)');
  S.dirty();E.pushEnt(u);pushMeta();flush();S.log('[territorio] '+g.tag+' reclama '+i+' '+sz);return view(u)};
 ops['tr.buybp']=(u,m)=>{const gid=gidOf(u),g=gOf(gid),k=String(m.plan||'');if(!g||rankOf(g,u)<1)return err('Solo líder u oficiales compran planos');if(!PLAN[k])return err('Plano desconocido');
  g.plans=g.plans||{};if(g.plans[k])return err('Tu gremio ya tiene ese plano');const a=E.acct(u);if(!E.spendGems(a,PLAN[k].gems,false,'Plano '+PLAN[k].n))return err('Te faltan '+(PLAN[k].gems-E.gTot(a))+' 💎');

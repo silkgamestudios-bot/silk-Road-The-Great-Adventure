@@ -144,6 +144,8 @@ OPS['char.new']=(u)=>{const r=E.chNew(u);if(r.e)return r;log('[personaje] '+unm(
 OPS['wa.set']=(u,m)=>{const a=E.acct(u),d=String(m.wa||'').replace(/\D/g,'');if(!d){a.wa='';dirty=1;return{ok:1,wa:''}}   /* v381: ''(no delete): la cartera compartida de la cuenta no admite delete */if(d.length<8||d.length>15)return{e:'Escribe tu número con código de país, solo números (ej. 18091234567)'};a.wa=d;dirty=1;return{ok:1,wa:d}};
 const BDG=['🇩🇴','🇲🇽','🇨🇴','🇻🇪','🇦🇷','🇨🇱','🇵🇪','🇪🇨','🇺🇾','🇵🇾','🇧🇴','🇨🇺','🇵🇷','🇵🇦','🇨🇷','🇬🇹','🇭🇳','🇸🇻','🇳🇮','🇪🇸','🇺🇸','🇧🇷','🇨🇦','🇫🇷','🇮🇹','🇩🇪','🇬🇧','🇵🇹','🇯🇵','🇰🇷','🇨🇳','🇮🇳','🇹🇷','🇷🇺','🇺🇦','🇵🇱','🇳🇬','🇪🇬','🇲🇦','🇿🇦','👑','🔥','⭐','💎','🐉','🦁','🦅','🐺','⚔️','🛡️','🏹','🔮','🌙','☀️','⚡','❄️','🍀','🌸','💀','🎯','🏆','🦊'];
 const bdgOf=u=>{try{const a=E.acct(u);return((a.vip>Date.now()||isMaster(u))&&a.bdg)||''}catch(e){return ''}};
+/* v575: licencia de navegación validada en el servidor (VIP, Combo Cazador = llaves lt+ap, o Maestro) */
+OPS['sea.lic']=u=>{const a=E.acct(u),n=Date.now(),px=a.px||{};const ok=!!(a.vip>n||isMaster(u)||(px.lt>n&&px.ap>n));return{ok:1,lic:ok?1:0,until:ok?Math.max(a.vip||0,Math.min(px.lt||0,px.ap||0)):0}};
 OPS['bdg.get']=u=>{const a=E.acct(u);return{ok:1,b:a.bdg||'',on:(a.vip>Date.now()||isMaster(u))?1:0,l:BDG}};
 OPS['bdg.set']=(u,m)=>{const a=E.acct(u);if(!(a.vip>Date.now()||isMaster(u)))return{e:'El distintivo necesita un Plan Jugador o Mercader activo'};const b=String(m.b||'');if(b===''){delete a.bdg}else if(BDG.includes(b)){a.bdg=b}else return{e:'Distintivo no válido'};dirty=1;return{ok:1,b:a.bdg||''}};
 OPS['wa.get']=u=>({ok:1,wa:(E.acct(u).wa)||''});

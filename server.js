@@ -205,7 +205,10 @@ function statusText(){const di=diskInfo(),nu=Object.keys(USR).length;let ns=0;tr
 function serveStatic(q,r){let p;try{p=decodeURIComponent(String(q.url||'/').split('?')[0])}catch(e){return false}
  if(p==='/status'||p==='/health'||(q.method!=='GET'&&q.method!=='HEAD'))return false;if(p.endsWith('/'))p+='index.html';
  let f=path.normalize(path.join(PUB,p));if(f.indexOf(PUB+path.sep)!==0)return false;
- if(!FC[f]&&!fs.existsSync(f)){const b=p.slice(1);if(RAIZ.has(b)||/^[\w.-]+\.(png|jpg|jpeg|webp|woff2|ico)$/i.test(b)||/^audio\/[\w-]+\.mp3$/.test(b))f=path.join(__dirname,b);else return false}   /* respaldo: si no hay carpeta public/, sirve el cliente suelto en la raíz (solo archivos del juego, nunca los del servidor) */
+ if(!FC[f]&&!fs.existsSync(f)){const b=p.slice(1);if(RAIZ.has(b)||/^[\w.-]+\.(png|jpg|jpeg|webp|woff2|ico)$/i.test(b))f=path.join(__dirname,b);
+  /* v567: los .mp3 se subieron a GitHub sueltos en la raíz y la página los pide en /audio/ (daba 404 y la música no sonaba): se sirve el que exista, en audio/ o en la raíz */
+  else if(/^(audio\/)?[\w-]+\.mp3$/.test(b)){const n=b.replace(/^audio\//,''),g=[path.join(PUB,'audio',n),path.join(PUB,n),path.join(__dirname,'audio',n),path.join(__dirname,n)].find(x=>fs.existsSync(x));if(!g)return false;f=g}
+  else return false}   /* respaldo: si no hay carpeta public/, sirve el cliente suelto en la raíz (solo archivos del juego, nunca los del servidor) */
  let c=FC[f];if(!c){let st;try{st=fs.statSync(f)}catch(e){return false}if(!st.isFile())return false;const buf=fs.readFileSync(f),ext=path.extname(f).toLowerCase();
   c=FC[f]={buf,gz:TXT.has(ext)&&buf.length>1400?zlib.gzipSync(buf,{level:9}):null,type:MIME[ext]||'application/octet-stream',etag:'"'+crypto.createHash('md5').update(buf).digest('hex').slice(0,16)+'"',ext}}
  const h={'content-type':c.type,etag:c.etag,'cache-control':(TXT.has(c.ext)||p==='/sw.js')?'no-cache':'public, max-age=86400','x-content-type-options':'nosniff','accept-ranges':'bytes'};
@@ -263,20 +266,20 @@ wss.on('connection',(ws,req)=>{const og=req.headers.origin;if(ORI.length&&og&&!O
    if(TOK[u]&&TOK[u]!==k){rep({t:'bad'});ws.close();return}if(!TOK[u]){TOK[u]=k;dirty=1}done(u);return}
   if(!ws.uid)return;const u=ws.uid;
   if(m.t!=='sv'&&protoBad(m,0,'')){err('datos no válidos');return}
-  if(m.t==='sv'){if(typeof m.d!=='string'||m.d.length>400000||now-(ws.sv||0)<1500){err('guardado rechazado');return}ws.sv=now;
+  if(m.t==='sv'){if(typeof m.d!=='string'||m.d.length>400000||now-(ws.sv||0)<1500){err('guardado rechazado');return}ws.sv=now;const dev=typeof m.dev==='string'?m.dev.replace(/[^\w-]/g,'').slice(0,24):'';   /* v567: aparato que guarda (para no tratar como «vieja» una partida escrita por el mismo aparato) */
    /* v236: personaje borrado = borrado de verdad. Una conexion que no ha leido el estado despues del borrado (pagehide de la pestana que borro, otro aparato con copia vieja) no puede volver a crear la partida. */
    {const wd=+((E.acct(u)||{}).wdt)||0;if(wd&&(!(ws.ldt>=wd)||(!m.force&&+m.bts>0&&+m.bts<wd))){rep({t:'r',rid:m.rid,ok:1,stale:1,wiped:1,d:null,ts:0});return}}
    /* v236: un guardado EN BLANCO (sin personaje elegido) nunca reemplaza un personaje real: se devuelve el del servidor. */
    {let nv=null;try{nv=JSON.parse(m.d)}catch(e){}if(nv&&!nv.ch){let o=null,ov=null;try{o=JSON.parse(fs.readFileSync(savePath(u),'utf8'));ov=JSON.parse(o.d)}catch(e){}if(ov&&ov.ch){log('[sync] guardado en blanco rechazado: '+u);rep({t:'r',rid:m.rid,ok:1,stale:1,blank:1,d:o.d,ts:o.ts});return}}}
    /* v235: si otro dispositivo guardó después de la última sincronización de este (bts), este guardado es viejo: NO se escribe, se devuelve el del servidor. */
-   if(+m.bts>0&&!m.force){let o=null;try{o=JSON.parse(fs.readFileSync(savePath(u),'utf8'))}catch(e){}if(o&&o.ts>+m.bts+50){log('[sync] guardado viejo rechazado: '+unm(u)+' (el servidor tiene uno más nuevo: '+sumSv(o.d)+')');rep({t:'r',rid:m.rid,ok:1,stale:1,d:o.d,ts:o.ts});return}}
+   if(+m.bts>0&&!m.force){let o=null;try{o=JSON.parse(fs.readFileSync(savePath(u),'utf8'))}catch(e){}if(o&&o.ts>+m.bts+50&&!(dev&&o.by===dev)){log('[sync] guardado viejo rechazado: '+unm(u)+' (el servidor tiene uno más nuevo: '+sumSv(o.d)+')');rep({t:'r',rid:m.rid,ok:1,stale:1,d:o.d,ts:o.ts,by:o.by||''});return}}
    let r;try{r=E.audit(u,m.d,m.ack)}catch(e){log('audit error '+e.stack);err('error de validación');return}
    if(r.rej){E.flag(u,'guardado rechazado: '+r.rej);err(r.rej);return}
-   const sts=Date.now();try{fs.writeFileSync(savePath(u),JSON.stringify({d:r.out,ts:sts}))}catch(e){err('no se pudo guardar');return}
+   const sts=Date.now();try{fs.writeFileSync(savePath(u),JSON.stringify({d:r.out,ts:sts,by:dev}))}catch(e){err('no se pudo guardar');return}
    {const sg=sumSv(r.out);if(LSI.get(u)!==sg){LSI.set(u,sg);log('[sync] sv '+unm(u)+' → '+sg)}}
    try{const v=JSON.parse(r.out);S.guildSeen&&S.guildSeen(u,v.lv|0,v.cl|0);if(DB.shops&&DB.shops[u])MK.shopView(u)}catch(e){}
    rep({t:'r',rid:m.rid,ok:1,ts:sts,fix:r.fix,acked:r.acked,ent:E.ent(u)});E.flushDl(u);return}
-  if(m.t==='ld'){let o=null;try{o=JSON.parse(fs.readFileSync(savePath(u),'utf8'))}catch(e){}ws.ldt=Date.now();log('[sync] ld '+unm(u)+' → '+(o?sumSv(o.d)+' (guardado hace '+Math.round((Date.now()-o.ts)/60000)+' min)':'sin partida en el servidor'));const wd=+((E.acct(u)||{}).wdt)||0;rep({t:'r',rid:m.rid,ok:1,wp:WIPE_ID+(wd?'/'+wd:''),d:o?o.d:null,ts:o?o.ts:0,ent:E.ent(u)});setTimeout(()=>E.flushDl(u),300);return}
+  if(m.t==='ld'){let o=null;try{o=JSON.parse(fs.readFileSync(savePath(u),'utf8'))}catch(e){}ws.ldt=Date.now();log('[sync] ld '+unm(u)+' → '+(o?sumSv(o.d)+' (guardado hace '+Math.round((Date.now()-o.ts)/60000)+' min)':'sin partida en el servidor'));const wd=+((E.acct(u)||{}).wdt)||0;rep({t:'r',rid:m.rid,ok:1,wp:WIPE_ID+(wd?'/'+wd:''),d:o?o.d:null,ts:o?o.ts:0,by:(o&&o.by)||'',ent:E.ent(u)});setTimeout(()=>E.flushDl(u),300);return}
   if(m.t==='x'){if(now-ws.xt>1000){ws.xt=now;ws.xn=0}if(++ws.xn>12){err('demasiadas peticiones');return}
    const opn=String(m.op||'');if(opn==='acc.out'){if(ws.ses){delete SES[sha(ws.ses)];dirty=1;ws.ses=null}rep({t:'r',rid:m.rid,ok:1});return}   /* v237: cerrar sesión invalida el token de esta conexión */
    const f=hasOwn(OPS,opn)?OPS[opn]:null;if(typeof f!=='function'){err('operación desconocida');return}

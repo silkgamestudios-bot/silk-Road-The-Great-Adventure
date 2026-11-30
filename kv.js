@@ -124,65 +124,90 @@ KV.promoBar=function(){
 document.addEventListener('DOMContentLoaded',KV.promoBar);
 
 /* ---------- música original del sitio: «Caravana de Oro» ---------- */
+/* v567: (1) los .mp3 estaban sueltos en la raíz del repositorio y la página los pedía en /audio/ → daba 404 y el botón «Activar música» no sonaba;
+   ahora se prueban las dos rutas. (2) Intenta sonar sola al cargar la página; los navegadores solo lo permiten si ya interactuaste con el sitio o lo
+   instalaste, así que si lo bloquean la canción queda descargada y lista y empieza en cuanto tocas cualquier parte (un toque, un clic o una tecla). */
 (function(){
-  const K='sr_site_music',SRC='audio/karavan-caravana-de-oro.mp3',VOL=.62;
+  const K='sr_site_music',SRCS=['audio/karavan-caravana-de-oro.mp3','karavan-caravana-de-oro.mp3'],VOL=.62;
   let off=false,pos=0;try{off=localStorage.getItem(K)==='off';pos=+localStorage.getItem(K+'_t')||0}catch(e){}
-  let a=null,fadeT=0,blob=0,lastSave=0,tip=null;
+  let a=null,fadeT=0,si=0,blob=0,dead=0,lastSave=0,tip=null;
   const btn=document.createElement('button');btn.id='kvm';btn.type='button';
   btn.innerHTML='<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="tx"></span>';
   const tx=btn.querySelector('.tx');
   const playing=()=>a&&!a.paused&&!a.ended;
+  const audible=()=>playing()&&!a.muted;
   function ui(){
-    const on=playing()&&!off;
-    btn.classList.toggle('on',on);btn.classList.toggle('mute',off);btn.classList.toggle('wait',!on&&!off);
-    tx.textContent=on?'Música':off?'Silenciada':'Activar música';
+    const on=audible()&&!off;
+    btn.classList.toggle('on',on);btn.classList.toggle('mute',off);btn.classList.toggle('wait',!on&&!off&&!dead);
+    tx.textContent=dead?'Sin música':on?'Música':off?'Silenciada':'Activar música';
     btn.setAttribute('aria-pressed',on?'true':'false');
-    btn.setAttribute('aria-label',on?'Silenciar la música':'Activar la música de Karavan Online');
-    btn.title=on?'Silenciar la música':'Activar la música';
-    if(tip&&(on||off)){tip.remove();tip=null}
+    btn.setAttribute('aria-label',dead?'La música no se pudo cargar':on?'Silenciar la música':'Activar la música de Karavan Online');
+    btn.title=dead?'La música no se pudo cargar: recarga la página':on?'Silenciar la música':'Activar la música';
+    if(tip&&(on||off||dead)){tip.remove();tip=null}
   }
   function fade(to,ms,done){clearInterval(fadeT);if(!a){done&&done();return}const from=a.volume,t0=performance.now();fadeT=setInterval(()=>{const q=Math.min(1,(performance.now()-t0)/ms);try{a.volume=Math.max(0,Math.min(1,from+(to-from)*q))}catch(e){}if(q>=1){clearInterval(fadeT);done&&done()}},40)}
+  /* si una ruta no carga (404) se pasa a la siguiente; al final se intenta bajarla entera y tocarla desde memoria */
+  function failed(){
+    if(blob===2){dead=1;ui();return}
+    if(!blob&&si<SRCS.length-1){si++;a.src=SRCS[si];try{a.load()}catch(e){}if(!off)try{const p=a.play();p&&p.catch&&p.catch(()=>{})}catch(e){}return}
+    blob=1;
+    const tryBlob=i=>{if(i>=SRCS.length){blob=2;dead=1;ui();return}
+      fetch(SRCS[i]).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{if(!b||b.size<5000)throw 0;blob=2;a.src=URL.createObjectURL(b);try{a.load()}catch(e){}if(!off){const p=a.play();return p&&p.catch?p.catch(()=>{}):p}}).catch(()=>tryBlob(i+1))};
+    tryBlob(0)}
   function ensure(){
     if(a)return a;
-    a=new Audio();a.loop=true;a.preload='auto';a.volume=0;a.setAttribute('playsinline','');a.src=SRC;
+    a=new Audio();a.loop=true;a.preload='auto';a.volume=0;a.setAttribute('playsinline','');a.src=SRCS[si];
     a.addEventListener('loadedmetadata',()=>{try{if(pos>1&&isFinite(a.duration)&&a.currentTime<1)a.currentTime=pos%Math.max(1,a.duration-1)}catch(e){}},{once:true});
     a.addEventListener('playing',ui);a.addEventListener('pause',ui);
     a.addEventListener('timeupdate',()=>{const n=Date.now();if(n-lastSave>4000){lastSave=n;try{localStorage.setItem(K+'_t',String(Math.floor(a.currentTime||0)))}catch(e){}}});
-    a.addEventListener('error',()=>{if(blob)return;blob=1;fetch(SRC).then(r=>r.blob()).then(b=>{a.src=URL.createObjectURL(b);if(!off)return a.play()}).then(()=>fade(VOL,1500)).catch(()=>{})});
+    a.addEventListener('error',failed);
     try{if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:'Caravana de Oro',artist:'Silk Games Studios',album:'Karavan Online',artwork:[{src:'icon-192.png',sizes:'192x192',type:'image/png'}]});navigator.mediaSession.setActionHandler('play',()=>toggle(true));navigator.mediaSession.setActionHandler('pause',()=>toggle(false))}}catch(e){}
     return a;
   }
   function start(){
     if(off)return Promise.resolve(false);
     ensure();
+    try{a.muted=false}catch(e){}
     let p;try{p=a.play()}catch(e){return Promise.resolve(false)}
-    return (p&&p.then?p:Promise.resolve()).then(()=>{fade(VOL,1600);ui();return true}).catch(()=>{ui();return false});
+    return (p&&p.then?p:Promise.resolve()).then(()=>{fade(VOL,1600);ui();return true}).catch(err=>{if(err&&err.name==='NotSupportedError'&&blob===2)dead=1;ui();return false});
+  }
+  /* si todas las rutas fallaron y la persona vuelve a pulsar, se prueba de nuevo desde cero */
+  function retry(){blob=0;si=0;dead=0;if(a){try{a.src=SRCS[0];a.load()}catch(e){}}ui()}
+  /* al cargar la página: se crea el reproductor (empieza a descargar la canción) y se intenta sonar; si el navegador lo bloquea, queda lista para el primer toque */
+  function autoplay(){
+    if(off||dead||(a&&playing()))return;
+    ensure();
+    let p;try{p=a.play()}catch(e){return}
+    (p&&p.then?p:Promise.resolve()).then(()=>{fade(VOL,2200);ui()}).catch(()=>{ui()});
   }
   function stop(user){
     if(user){off=true;try{localStorage.setItem(K,'off')}catch(e){}}
     fade(0,320,()=>{try{a&&a.pause()}catch(e){}ui()});ui();
   }
   function toggle(want){
-    const on=playing()&&!off;
+    const on=audible()&&!off;
     if(want===undefined)want=!on;
-    if(want){off=false;try{localStorage.setItem(K,'on')}catch(e){}start().then(ok=>{if(!ok)ui()})}else stop(true);
+    if(want){off=false;if(dead)retry();try{localStorage.setItem(K,'on')}catch(e){}start().then(ok=>{if(!ok)ui()})}else stop(true);
   }
   btn.addEventListener('click',e=>{e.stopPropagation();toggle()});
   /* los navegadores no dejan sonar solos: arranca con el primer toque o tecla (si no la silenciaste antes) */
-  const evs=['pointerup','touchend','click','keydown'];
+  const evs=['pointerup','touchend','click','keydown','mousedown'];
   function first(e){
     if(e&&e.target&&e.target.closest&&e.target.closest('#kvm'))return;
     if(e&&e.type==='keydown'&&(e.key==='Tab'||e.key==='Shift'))return;
-    if(off){evs.forEach(v=>removeEventListener(v,first,true));return}
+    if(off||dead){evs.forEach(v=>removeEventListener(v,first,true));return}
     start().then(ok=>{if(ok)evs.forEach(v=>removeEventListener(v,first,true))});
   }
   evs.forEach(v=>addEventListener(v,first,true));
   addEventListener('pagehide',()=>{try{if(a)localStorage.setItem(K+'_t',String(Math.floor(a.currentTime||0)))}catch(e){}});
-  document.addEventListener('visibilitychange',()=>{if(!a)return;if(document.hidden){try{a.pause()}catch(e){}}else if(!off&&a.currentTime>0){start()}});
+  document.addEventListener('visibilitychange',()=>{if(!a)return;if(document.hidden){try{a.pause()}catch(e){}}else if(!off&&!dead&&a.currentTime>0){start()}});
   document.addEventListener('DOMContentLoaded',()=>{
     document.body.appendChild(btn);ui();
-    if(!off){tip=document.createElement('div');tip.id='kvm-tip';tip.textContent='🎵 Toca en cualquier parte para escuchar la música del reino';document.body.appendChild(tip);setTimeout(()=>{if(tip){tip.remove();tip=null}},9000)}
+    if(!off){tip=document.createElement('div');tip.id='kvm-tip';tip.textContent='🎵 Toca en cualquier parte para escuchar la música del reino';document.body.appendChild(tip);setTimeout(()=>{if(tip){tip.remove();tip=null}},12000)}
   });
-  KV.music={toggle,isOn:()=>playing()&&!off,start,stop};
+  /* el intento de arranque automático espera a que la página termine de cargar (para no competir con las imágenes) */
+  const go=()=>setTimeout(autoplay,400);
+  if(document.readyState==='complete')go();else addEventListener('load',go,{once:true});
+  KV.music={toggle,isOn:()=>audible()&&!off,start,stop};
 })();
 })();

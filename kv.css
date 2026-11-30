@@ -317,7 +317,7 @@ body.hv-open{overflow:hidden}
 #kvm-tip:after{content:"";position:absolute;right:30px;bottom:-8px;border:9px solid transparent;border-top-color:#ffc83d;border-bottom:0}
 @keyframes kvtip{from{opacity:0;transform:translateY(8px)}}
 @media(max-width:560px){#kvm:not(.wait) .tx{display:none}#kvm{padding:0 14px 0 12px;height:46px}}
-@media(max-width:820px),(max-height:560px){#kvm-tip{display:none}}
+@media(max-width:820px),(max-height:560px){#kvm-tip{font-size:13px;line-height:1.2;max-width:190px;padding:8px 12px;bottom:66px;right:10px;pointer-events:none}}   /* v567: la burbuja también se ve en celulares */
 @media(prefers-reduced-motion:reduce){#kvm.on .eq i{animation:none;height:70%}#kvm.wait{animation:none}}
 
 /* cinta Black Friday */

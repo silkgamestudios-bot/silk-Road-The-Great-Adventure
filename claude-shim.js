@@ -20,14 +20,14 @@ function conn(){ws=new WebSocket(SERVER);ok=0;
   else if(m.t=='cg'||m.t=='dm'||m.t=='fq'||m.t=='fa'||m.t=='fr'||m.t=='fp'){SRNET.onsoc&&SRNET.onsoc(m)}
   else if(m.t=='tbc'||m.t=='tbn'||m.t=='tbk'){SRNET.ontb&&SRNET.ontb(m)}
   else if(m.t=='mbq'||m.t=='mbq2'||m.t=='mbr'||m.t=='mbh'||m.t=='mbm'||m.t=='mbf'){window.SRMJ&&SRMJ.msg(m)}   /* v433: mini-jefes (misiones, cola y resultado) · v434: mbh = vida compartida del jefe · v436: mbm = espejo roto del Necromancer · v437: mbf = hierba quemada por el Mago */
-  else if(m.t=='kick'){ok=0;try{ws.onclose=null;ws.close()}catch(x){}document.body.innerHTML='<div style="padding:40px;color:#f5e6c4;font:20px Georgia;text-align:center;background:#0d1526;height:100vh">'+(m.e||'Sesión abierta en otro dispositivo')+'<br><br><button onclick="location.reload()" style="font-size:18px;padding:10px 20px">Volver a entrar</button></div>'}
-  else if(m.t=='auth'){ses=null;LS.del('sr_ses');if(m.tmp&&m.tk){RT={n:m.n,t:m.tk,tmp:1};tab='rt';stopWt();if(ov)loginRender(m.e,1);else showLogin(m.e)}else showLogin(m.e)}   /* v427: clave temporal de WhatsApp correcta → formulario de contraseña nueva */
+  else if(m.t=='kick'){ok=0;try{window.srRep&&srRep('expulsado: '+String(m.e||'').slice(0,80))}catch(x){}try{ws.onclose=null;ws.close()}catch(x){}document.body.innerHTML='<div style="padding:40px;color:#f5e6c4;font:20px Georgia;text-align:center;background:#0d1526;height:100vh">'+(m.e||'Sesión abierta en otro dispositivo')+'<br><br><button onclick="location.reload()" style="font-size:18px;padding:10px 20px">Volver a entrar</button></div>'}
+  else if(m.t=='auth'){if(ses){try{window.srRep&&srRep('sesión no válida o vencida: pide usuario y contraseña de nuevo')}catch(x){}}ses=null;LS.del('sr_ses');if(m.tmp&&m.tk){RT={n:m.n,t:m.tk,tmp:1};tab='rt';stopWt();if(ov)loginRender(m.e,1);else showLogin(m.e)}else showLogin(m.e)}   /* v427: clave temporal de WhatsApp correcta → formulario de contraseña nueva */
   else if(m.t=='rec'){recMsg(m)}
   else if(m.t=='ok'){stopWt();pendingPre=null;if(m.ent)G(g=>g.ent(m.ent));setTimeout(()=>G(g=>g.onok&&g.onok()),800);if(GATED){uid=m.uid;me=m;if(m.ses){ses=m.ses;LS.set('sr_ses',ses)}if(m.uname)LS.set('sr_lu',m.uname);hideLogin();idRes(uid);chipUpdate();try{window.dispatchEvent(new Event('sr-chars'))}catch(x){}setTimeout(()=>{try{document.documentElement.classList.remove('sr-sync')}catch(e){}},30000);cloudSync();setTimeout(waCheck,4000)}ok=1;SRNET.onopen&&SRNET.onopen();for(const s in subs)ws.send(JSON.stringify({t:'sub',sid:+s,col:subs[s].c,w:subs[s].w}));q.splice(0).forEach(s=>ws.send(s))}
   else if(m.t=='snap'){const b=subs[m.sid];if(b){b.docs=m.docs||{};b.cb(snap(b.docs))}}
   else if(m.t=='ch'){const b=subs[m.sid];if(b){if(m.d)b.docs[m.id]=m.d;else delete b.docs[m.id];b.cb(snap(b.docs))}}
   else if(m.t=='r'){const p=rq[m.rid];if(p){delete rq[m.rid];m.ok?p.ok(m):p.no(new Error(m.e||'error'))}}};
- ws.onclose=()=>{ok=0;cl++;if(wt){stopWt();loginMsg('Se perdió la conexión un momento. Reconectando…')}setTimeout(conn,2000)};ws.onerror=()=>{try{ws.close()}catch(e){}}}
+ ws.onclose=ev=>{ok=0;cl++;try{if(!window.__srCl&&got&&ev&&ev.code&&ev.code!==1000&&ev.code!==1001){window.__srCl=1;window.srRep&&srRep('conexión cerrada (código '+ev.code+') a los '+Math.round(performance.now()/1000)+' s de abrir la página')}}catch(x){}if(wt){stopWt();loginMsg('Se perdió la conexión un momento. Reconectando…')}setTimeout(conn,2000)};ws.onerror=()=>{try{ws.close()}catch(e){}}}
 const G=f=>{try{window.SR_GAME&&f(window.SR_GAME)}catch(e){}};
 const rpc=m=>new Promise((ok2,no)=>{m.rid=++rid;rq[m.rid]={ok:ok2,no};raw(m);setTimeout(()=>{if(rq[m.rid]){delete rq[m.rid];no(new Error('timeout'))}},10000)});
 const snap=docs=>({docs:Object.keys(docs).map(id=>({id,data:()=>docs[id]})),size:Object.keys(docs).length});
@@ -163,6 +163,9 @@ sd.onclick=()=>{if(!sd.dataset.a){sd.dataset.a=1;sd.textContent='¿Seguro? Se de
 const SKEY='silkroad_v1';let lastUp=0,pend=null,syncing=0,synced=GATED?0:1,loggingOut=0,retry=0;   /* sin cuentas (modo invitado) no hay sincronización previa que esperar */
 /* v237: estado visible de la cuenta (lo muestra la tarjeta del título). phase: wait | sync | done | err */
 const ST={phase:'wait',cloud:null,err:''};
+/* v567: identificador de ESTE aparato. El servidor anota quién escribió cada partida: si la más nueva la guardó este mismo aparato (p. ej. al cerrar la pestaña, cuando la respuesta ya no llega), no hay nada que bajar ni recargar. Antes cada entrada costaba una recarga escondida y, si se perdía un aviso a mitad de partida, el juego se recargaba solo (te sacaba). */
+const DEV=(()=>{try{let d=localStorage.getItem('sr_dev');if(!d||d.length<8){d='d'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-5);localStorage.setItem('sr_dev',d)}return d}catch(e){return 'm'+Math.random().toString(36).slice(2,10)}})();
+const why=w=>{try{window.srWhy&&window.srWhy(w)}catch(e){}};
 const _si=Storage.prototype.setItem;
 Storage.prototype.setItem=function(k,v){_si.call(this,k,v);if(k===SKEY&&ok){pend=v;if(!lastUp||Date.now()-lastUp>(window.SR_GAME&&SR_GAME.ack().length?2500:20000))flushSave()}};
 let inflight=0,stl=0;
@@ -172,10 +175,10 @@ const halt=()=>{window.SR_WIPING=1;pend=null;stl=1};
 const bak=s=>{try{if(s&&!blank(s))_si.call(localStorage,'sr_bak',s)}catch(e){}};
 const dropQB=()=>LS.del(SKEY+'_quickbar');
 /* staleFix: el servidor tiene una partida más nueva. halt() ANTES de escribirla: si no, el autoguardado del juego (que sigue vivo en memoria hasta que la página recarga) volvería a escribir encima la copia vieja y la subiría. */
-function staleFix(r){if(stl)return;const had=window.SR_WIPING;halt();const cur=LS.get(SKEY);if(cur&&cur!==r.d)bak(cur);if(r.d){_si.call(localStorage,SKEY,r.d);dropQB();LS.set('sr_bts',String(r.ts));sessionStorage.setItem('sr_rl','1');location.reload()}else{stl=0;if(!had)window.SR_WIPING=0}}
+function staleFix(r){if(stl)return;const had=window.SR_WIPING;halt();const cur=LS.get(SKEY);if(cur&&cur!==r.d)bak(cur);if(r.d){_si.call(localStorage,SKEY,r.d);dropQB();LS.set('sr_bts',String(r.ts));sessionStorage.setItem('sr_rl','1');why('guardado: el servidor tenía una partida más nueva que la de este aparato');location.reload()}else{stl=0;if(!had)window.SR_WIPING=0}}
 /* v237: NADA se sube hasta terminar de sincronizar la cuenta (synced): así una copia vieja o de otra cuenta no puede pisar la nube antes de saber qué hay allí. */
-function flushSave(){if(!pend||!ok||!synced||inflight||stl||window.SR_WIPING)return;const d=pend;pend=null;lastUp=Date.now();inflight=1;let ack=[];G(g=>ack=g.ack());rpc({t:'sv',d,ack,bts:+LS.get('sr_bts')||0}).then(r=>{inflight=0;if(r.stale){staleFix(r);return}if(r.ts)LS.set('sr_bts',String(r.ts));G(g=>{if(r.acked&&r.acked.length)g.acked(r.acked);if(r.fix)g.fix(r.fix);if(r.ent)g.ent(r.ent)})}).catch(()=>{inflight=0;pend=pend||d})}
-setInterval(()=>{if(pend)flushSave()},8000);addEventListener('pagehide',()=>{try{if(pend&&ok&&synced)if(!stl&&!window.SR_WIPING)ws.send(JSON.stringify({t:'sv',d:pend,bts:+LS.get('sr_bts')||0}))}catch(e){}});
+function flushSave(){if(!pend||!ok||!synced||inflight||stl||window.SR_WIPING)return;const d=pend;pend=null;lastUp=Date.now();inflight=1;let ack=[];G(g=>ack=g.ack());rpc({t:'sv',d,ack,bts:+LS.get('sr_bts')||0,dev:DEV}).then(r=>{inflight=0;if(r.stale){staleFix(r);return}if(r.ts)LS.set('sr_bts',String(r.ts));G(g=>{if(r.acked&&r.acked.length)g.acked(r.acked);if(r.fix)g.fix(r.fix);if(r.ent)g.ent(r.ent)})}).catch(()=>{inflight=0;pend=pend||d})}
+setInterval(()=>{if(pend)flushSave()},8000);addEventListener('pagehide',()=>{try{if(pend&&ok&&synced)if(!stl&&!window.SR_WIPING)ws.send(JSON.stringify({t:'sv',d:pend,bts:+LS.get('sr_bts')||0,dev:DEV}))}catch(e){}});
 /* v237: tarjeta del título: con qué cuenta juegas, qué personaje hay en la nube y botón para cambiar de cuenta. */
 function chipUpdate(){try{chipUpd()}catch(e){}}
 function chipUpd(){const c=$$('sracc');if(!c)return;const u=me&&(me.uname||me.name);
@@ -450,9 +453,9 @@ async function cloudSync(){if(syncing)return;syncing=1;let leave=0;if(!synced){S
  try{
   const own=LS.get('sr_own')||LS.get('sr_acc');let loc=LS.get(SKEY);const org=first0?LOC0:null;first0=0;
   /* v237: la copia local es de OTRA cuenta (otro usuario jugó en este aparato): jamás se mezcla. Se respalda, se borra y se recarga limpio (si no, el juego en memoria seguiría con el personaje ajeno). */
-  if(loc&&own&&own!==uid){leave=1;halt();bak(org||loc);LS.del(SKEY);dropQB();LS.del('sr_bts');LS.set('sr_own',uid);LS.set('sr_acc',uid);sessionStorage.removeItem('sr_rl');location.reload();return}
-  const r=await rpc({t:'ld'}),sts=+r.ts||0,bts=+LS.get('sr_bts')||0;ST.cloud=r.d?sumOf(r.d):null;
-  if(r.wp&&LS.get('sr_wp')!==r.wp){LS.set('sr_wp',r.wp);if(loc){leave=1;halt();LS.del(SKEY);dropQB();LS.del('sr_bts');sessionStorage.removeItem('sr_rl');location.reload();return}}
+  if(loc&&own&&own!==uid){leave=1;halt();bak(org||loc);LS.del(SKEY);dropQB();LS.del('sr_bts');LS.set('sr_own',uid);LS.set('sr_acc',uid);sessionStorage.removeItem('sr_rl');why('sincronización: la copia guardada en este aparato era de otra cuenta');location.reload();return}
+  const r=await rpc({t:'ld'}),sts=+r.ts||0,bts=+LS.get('sr_bts')||0;ST.cloud=r.d?sumOf(r.d):null;const mine=!!(r.by&&r.by===DEV);   /* v567: mine = la última partida de la nube la escribió este mismo aparato */
+  if(r.wp&&LS.get('sr_wp')!==r.wp){LS.set('sr_wp',r.wp);if(loc){leave=1;halt();LS.del(SKEY);dropQB();LS.del('sr_bts');sessionStorage.removeItem('sr_rl');why('sincronización: el servidor pidió empezar limpio (borrado de partidas)');location.reload();return}}
   /* v230: EL SERVIDOR ES LA VERDAD. sr_bts = fecha del guardado del servidor con el que este dispositivo quedó sincronizado.
      - Sin copia local: se baja la del servidor.
      - Si otro dispositivo guardó después (sts>bts): gana el servidor.
@@ -460,20 +463,20 @@ async function cloudSync(){if(syncing)return;syncing=1;let leave=0;if(!synced){S
      - Sin referencia (primera vez con esta versión): regla antigua una sola vez (mayor nivel/xp). */
   /* v236: una copia local EN BLANCO (el juego arrancó y guardó su estado por defecto) no cuenta como copia: nunca debe pisar una partida real del servidor */
   if(loc&&r.d&&!blank(r.d)&&blank(loc)){loc=null;sessionStorage.removeItem('sr_rl')}
-  const takeServer=()=>{leave=1;halt();bak(org||loc);_si.call(localStorage,SKEY,r.d);dropQB();LS.set('sr_bts',String(sts));LS.set('sr_own',uid);LS.set('sr_acc',uid);sessionStorage.setItem('sr_rl','1');location.reload()};
+  const takeServer=()=>{leave=1;halt();bak(org||loc);_si.call(localStorage,SKEY,r.d);dropQB();LS.set('sr_bts',String(sts));LS.set('sr_own',uid);LS.set('sr_acc',uid);sessionStorage.setItem('sr_rl','1');why('sincronización: se bajó la partida del servidor (era más nueva que la de este aparato)');location.reload()};
   /* v237: copia local de dueño desconocido (aparato usado antes de las cuentas, o por alguien que salió de su cuenta con una versión vieja). El servidor fija el nombre y la clase de cada cuenta: si el personaje no coincide con el de la nube (o la cuenta aún no tiene uno), esa copia no es de esta cuenta: se respalda y se empieza limpio. */
   if(loc&&!own&&!blank(loc)){const L=sumOf(org||loc),S=r.d?sumOf(r.d):null;
    if(!(L&&S&&L.nm===S.nm&&L.cl===S.cl)){if(r.d&&!blank(r.d)){takeServer();return}
     leave=1;halt();bak(org||loc);LS.del(SKEY);dropQB();LS.del('sr_bts');LS.set('sr_own',uid);LS.set('sr_acc',uid);sessionStorage.removeItem('sr_rl');location.reload();return}}
   if(r.d&&!loc&&!sessionStorage.getItem('sr_rl')){takeServer();return}
   if(r.d&&loc&&loc!==r.d&&!sessionStorage.getItem('sr_rl')){
-   if(bts){if(sts>bts){takeServer();return}}
+   if(bts){if(sts>bts){if(mine)LS.set('sr_bts',String(sts));else{takeServer();return}}}
    else{let a={},b={};try{a=JSON.parse(loc)}catch(e){}try{b=JSON.parse(r.d)}catch(e){}
     if((b.lv||0)>(a.lv||0)||((b.lv||0)==(a.lv||0)&&(b.xp||0)>(a.xp||0)+1)){takeServer();return}}}
   if(r.d&&loc===r.d&&sts)LS.set('sr_bts',String(sts));
   LS.set('sr_own',uid);LS.set('sr_acc',uid);sessionStorage.removeItem('sr_rl');
   synced=1;retry=0;ST.phase='done';
-  if(pend)flushSave();else if(loc)rpc({t:'sv',d:loc}).then(x=>{if(x&&x.stale){staleFix(x);return}if(x&&x.ts)LS.set('sr_bts',String(x.ts))}).catch(()=>{})
+  if(pend)flushSave();else if(loc)rpc({t:'sv',d:loc,dev:DEV}).then(x=>{if(x&&x.stale){staleFix(x);return}if(x&&x.ts)LS.set('sr_bts',String(x.ts))}).catch(()=>{})
  }catch(e){if(!leave){ST.phase='err';ST.err=String(e&&e.message||e);if(retry++<5)setTimeout(()=>{if(ok&&!synced)cloudSync()},4000)}}
  finally{syncing=0;if(!leave)try{document.documentElement.classList.remove('sr-sync')}catch(e){}chipUpdate()}}
 conn();

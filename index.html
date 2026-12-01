@@ -125,6 +125,7 @@
         <div class="howto">
           <div><b>Instalar en Android</b>Chrome ⋮ → «Añadir a pantalla de inicio». Tendrás el ícono de Karavan Online como una app.</div>
           <div><b>Instalar en iPhone</b>Safari → Compartir ⬆️ → «Añadir a pantalla de inicio». Se abre a pantalla completa.</div>
+          <div id="apkBox" style="grid-column:1/-1" hidden><b>App de Android (APK)</b>La app oficial, firmada por Silk Games Studios, lista para descargar. <a href="app.html" style="color:var(--gold2);font-weight:900">📲 Descargar la app →</a></div>
         </div>
         <p style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap"><a class="btn btn-gold btn-sm" href="play.html" data-play>⚔ Jugar ahora</a><a class="btn btn-sm" href="wiki.html#/plataformas">📱 Guía por plataforma</a></p>
       </div>
@@ -206,5 +207,7 @@ b.addEventListener('click',function(e){e.preventDefault();var s=b.dataset.s;if(s
  if(s==='idle'||s==='err')start();
  if(d){d.prompt();d.userChoice.then(function(r){if(r.outcome==='accepted')d=null})}else if(s!=='done'||!d){showTip()}});
 })();</script>
+<script>/* v589: el botón de la app de Android solo aparece cuando ya existe el APK oficial */
+try{fetch("app.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.ok){var b=document.getElementById("apkBox");if(b)b.hidden=false}}).catch(function(){})}catch(e){}</script>
 </body>
 </html>

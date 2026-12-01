@@ -87,7 +87,7 @@ if(process.env.TRIM_ID&&DB.cfg.trim!==process.env.TRIM_ID){try{
  DB.cfg.trim=TID;dirty=1;save(1);log('[RECORTE] '+TID+': '+n+' personajes recortados, '+GEM+' gemas c/u (copia en '+bk+')');
 }catch(e){log('[RECORTE] error '+e.stack)}}
 S.onDeliver=u=>{try{if(DB.shops&&DB.shops[u])MK.shopView(u)}catch(e){}};
-AC=require('./accounts')({USR,ACC,SES,sha,log,WA:WA_NUMBER,dirty:()=>{dirty=1},isMaster,prim:u=>E.prim(u),refOk:c=>!!((DB.inf||{})[c]),notify:t=>notifyRL(t)});
+AC=require('./accounts')({USR,ACC,SES,sha,log,WA:WA_NUMBER,dirty:()=>{dirty=1},isMaster,prim:u=>E.prim(u),refOk:c=>!!((DB.inf||{})[c]),notify:t=>notifyRL(t),gverify,gcid:()=>GCID});   /* v587: el inicio de sesión con Google y la vinculación viven en accounts.js */
 const TR=require('./terr')(S,E);
 const SD=require('./seda')(S,E);
 const TB=require('./tablon')(S,E,{SO});   /* v398: Tablón de la Ruta (misiones globales «gana el primero») */
@@ -194,18 +194,49 @@ const match=(d,w)=>!!d&&w.every(x=>x[1]==='=='&&d[x[0]]===x[2]);
 const path=require('path'),zlib=require('zlib'),PUB=path.join(__dirname,'public'),FC={};
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.webp':'image/webp','.mp3':'audio/mpeg','.ogg':'audio/ogg','.woff2':'font/woff2','.gif':'image/gif'};
 /* v404: sitio Karavan Online (kv.css, kv.js, wiki-items.js) · se quitaron los archivos del sitio viejo (site*.js/css, art.js) */
-const RAIZ=new Set(['index.html','play.html','privacidad.html','terminos.html','wiki.html','wiki-data.json','wiki-data.js','wiki-lore.js','wiki-items.js','wiki.js','kv.js','kv.css','sw.js','config.js','claude-shim.js','heroes.js','world-client.js','catalog.js','manifest.webmanifest','mapa2.js','escenarios.js','astillero.js','celest.js']);
+const RAIZ=new Set(['index.html','play.html','privacidad.html','terminos.html','wiki.html','wiki-data.json','wiki-data.js','wiki-lore.js','wiki-items.js','wiki.js','kv.js','kv.css','sw.js','config.js','claude-shim.js','heroes.js','world-client.js','catalog.js','manifest.webmanifest','mapa2.js','escenarios.js','astillero.js','celest.js','app.html']);
 const TXT=new Set(['.html','.js','.css','.json','.webmanifest','.svg','.txt']);
 /* v237: diagnóstico en /status: versión del cliente, si los datos están en un disco permanente, cuántos usuarios y personajes hay y cuántos arranques lleva esta carpeta de datos */
 function diskInfo(){const DD=process.env.DATA_DIR||'';let sep=false,mnt=false;try{if(DD){sep=fs.statSync(DD).dev!==fs.statSync(__dirname).dev;try{const R=path.resolve(DD);mnt=fs.readFileSync('/proc/mounts','utf8').split('\n').some(l=>{const q=l.split(' ')[1];return q&&path.resolve(q.replace(/\\040/g,' '))===R})}catch(e){}}}catch(e){}return{set:!!DD,dir:DD||'(sin DATA_DIR)',perm:sep||mnt}}
 function statusText(){const di=diskInfo(),nu=Object.keys(USR).length;let ns=0;try{ns=fs.readdirSync(SAVEDIR).filter(f=>/\.json$/.test(f)).length}catch(e){}
  const fd=t=>new Date(t).toLocaleString('es',{timeZone:'America/Santo_Domingo',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
- return 'Karavan Online server OK'+(BUILD?' · cliente '+BUILD:'')+(world?' '+JSON.stringify(world.stats()):'')+' · cuentas:'+(AC?'si':'no')+(REQ?' · solo con cuenta':'')+(AC&&AC.mailOn()?' · correo:si':' · correo:no')+(AC&&AC.waOn&&AC.waOn()?' · whatsapp:'+AC.waProv():' · whatsapp:no')
+ return 'Karavan Online server OK'+(BUILD?' · cliente '+BUILD:'')+(world?' '+JSON.stringify(world.stats()):'')+' · cuentas:'+(AC?'si':'no')+(REQ?' · solo con cuenta':'')+(AC&&AC.mailOn()?' · correo:si':' · correo:no')+(AC&&AC.waOn&&AC.waOn()?' · whatsapp:'+AC.waProv():' · whatsapp:no')+(GCID?' · google:si':' · google:no')
   +'\ndatos: '+di.dir+' → '+(di.perm?'DISCO PERMANENTE (los datos sobreviven a los reinicios)':di.set?'⚠ carpeta normal: NO parece un disco permanente':'⚠ SIN DATA_DIR: los datos se pierden en cada reinicio')
   +'\nusuarios registrados: '+nu+' · personajes guardados: '+ns
   +'\navisos de celulares (recargas/errores, últimos 12): '+(WHY.length?'\n  '+WHY.slice(-12).map(x=>new Date(x.t).toISOString().slice(11,19)+' '+x.b).join('\n  '):'ninguno')+'\nerrores atrapados (el servidor NO se cayó): '+ERRN+(ERRL.length?' · último: '+ERRL[ERRL.length-1].m:'')+'\ncortes de conexión (últimos 80 por código): '+(()=>{const m={};for(const x of CUT)m[x.c]=(m[x.c]||0)+1;return JSON.stringify(m)})()+' · 1006=red del jugador, 4001=cuenta abierta en otro aparato, 4002=mantenimiento, 1013=demasiadas conexiones de una misma red'+'\narranques con estos datos: '+BOOT.n+' (primero: '+fd(BOOT.first)+(BOOT.prev?' · anterior: '+fd(BOOT.prev):'')+')'}
+/* v589: APP ANDROID PROPIA (TWA firmada con la llave de Silk Games, sin Google Play ni sus comisiones).
+   · /.well-known/assetlinks.json → Digital Asset Links: es lo que hace que la app abra a pantalla completa, sin la barra del navegador.
+     Sale de (1) el archivo assetlinks.json junto a server.js (el que entrega PWABuilder), o (2) las variables ANDROID_PACKAGE + ANDROID_SHA256 (huella SHA-256 de la FIRMA; varias separadas por coma), o (3) [] (válido, pero sin app).
+   · /karavan.apk → la descarga oficial (el archivo karavan.apk junto a server.js; si no existe, 404 con un aviso amable)
+   · /app.json → datos para la página app.html (¿hay APK?, tamaño, huella SHA-256 del archivo y de la firma) */
+const APP_PKG=(process.env.ANDROID_PACKAGE||'com.karavanonline.app').trim();
+const fpFmt=x=>{const h=String(x||'').replace(/[^0-9a-fA-F]/g,'').toUpperCase();return h.length===64?h.match(/../g).join(':'):null};
+function appLinks(){
+ try{const f=path.join(__dirname,'assetlinks.json');if(fs.existsSync(f)){const j=JSON.parse(fs.readFileSync(f,'utf8'));if(Array.isArray(j)&&j.length)return j}}catch(e){log('assetlinks.json: '+e.message)}
+ const fp=String(process.env.ANDROID_SHA256||'').split(/[\s,;]+/).map(fpFmt).filter(Boolean);
+ return fp.length?[{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:APP_PKG,sha256_cert_fingerprints:fp}}]:[]}
+let AL_C=null;function appLinksC(){const n=Date.now();if(AL_C&&n-AL_C.t<60000)return AL_C.j;const j=appLinks();AL_C={t:n,j};return j}
+let APK_C=null;
+function apkInfo(){let a=null;
+ /* se busca karavan.apk; si lo subieron con otro nombre (p. ej. «Karavan Online.apk»), se usa el .apk más nuevo de la raíz */
+ for(const d of [PUB,__dirname]){const f=path.join(d,'karavan.apk');try{const st=fs.statSync(f);if(st.isFile()&&st.size>5e4){a={f,st};break}}catch(e){}}
+ if(!a)for(const d of [PUB,__dirname]){let L=[];try{L=fs.readdirSync(d)}catch(e){}for(const n of L){if(!/\.apk$/i.test(n))continue;const f=path.join(d,n);try{const st=fs.statSync(f);if(st.isFile()&&st.size>5e4&&(!a||st.mtimeMs>a.st.mtimeMs))a={f,st}}catch(e){}}if(a)break}
+ if(!a)return null;if(APK_C&&APK_C.f===a.f&&APK_C.m===a.st.mtimeMs&&APK_C.n===a.st.size)return APK_C;
+ const buf=fs.readFileSync(a.f),sha=crypto.createHash('sha256').update(buf).digest('hex');return APK_C={f:a.f,m:a.st.mtimeMs,n:a.st.size,buf,sha,etag:'"'+sha.slice(0,16)+'"'}}
+function appRoute(p,q,r){
+ const J=(o,cc)=>{const b=Buffer.from(JSON.stringify(o));r.writeHead(200,{'content-type':'application/json; charset=utf-8','cache-control':cc,'access-control-allow-origin':'*','x-content-type-options':'nosniff','content-length':b.length});r.end(q.method==='HEAD'?undefined:b);return true};
+ if(p==='/.well-known/assetlinks.json')return J(appLinksC(),'public, max-age=300');
+ if(p==='/app.json'){const a=apkInfo(),fp=[].concat(...appLinksC().map(x=>(x.target&&x.target.sha256_cert_fingerprints)||[]));return J(a?{ok:true,pkg:APP_PKG,size:a.n,sha256:a.sha,t:Math.round(a.m),url:'/karavan.apk',fp}:{ok:false,pkg:APP_PKG,fp},'no-cache')}
+ if(p==='/karavan.apk'){const a=apkInfo();
+  if(!a){const b=Buffer.from('La app de Android todavía no está publicada. Vuelve pronto, o juega ya en el navegador: /play.html');r.writeHead(404,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','content-length':b.length});r.end(q.method==='HEAD'?undefined:b);return true}
+  const h={'content-type':'application/vnd.android.package-archive','content-disposition':'attachment; filename="KaravanOnline.apk"','cache-control':'no-cache',etag:a.etag,'x-content-type-options':'nosniff','accept-ranges':'bytes'};
+  if(q.headers['if-none-match']===a.etag){r.writeHead(304,h);r.end();return true}
+  const rm=/^bytes=(\d*)-(\d*)$/.exec(q.headers.range||'');let s=0,e=a.n-1,code=200;
+  if(rm&&(rm[1]||rm[2])){s=rm[1]===''?Math.max(0,a.n-(+rm[2])):+rm[1];e=(rm[1]===''||rm[2]==='')?a.n-1:Math.min(+rm[2],a.n-1);if(s>e||s>=a.n){r.writeHead(416,{'content-range':'bytes */'+a.n});r.end();return true}code=206;h['content-range']='bytes '+s+'-'+e+'/'+a.n}
+  h['content-length']=e-s+1;r.writeHead(code,h);r.end(q.method==='HEAD'?undefined:a.buf.subarray(s,e+1));return true}
+ return false}
 function serveStatic(q,r){let p;try{p=decodeURIComponent(String(q.url||'/').split('?')[0])}catch(e){return false}
- if(p==='/status'||p==='/health'||(q.method!=='GET'&&q.method!=='HEAD'))return false;if(p.endsWith('/'))p+='index.html';
+ if(p==='/status'||p==='/health'||(q.method!=='GET'&&q.method!=='HEAD'))return false;if(appRoute(p,q,r))return true;if(p.endsWith('/'))p+='index.html';
  let f=path.normalize(path.join(PUB,p));if(f.indexOf(PUB+path.sep)!==0)return false;
  if(!FC[f]&&!fs.existsSync(f)){const b=p.slice(1);if(RAIZ.has(b)||/^[\w.-]+\.(png|jpg|jpeg|webp|woff2|ico)$/i.test(b))f=path.join(__dirname,b);
   /* v567: los .mp3 se subieron a GitHub sueltos en la raíz y la página los pide en /audio/ (daba 404 y la música no sonaba): se sirve el que exista, en audio/ o en la raíz */
@@ -256,14 +287,13 @@ wss.on('connection',(ws,req)=>{const og=req.headers.origin;if(ORI.length&&og&&!O
      if(MT&&Date.now()<MT.until&&!isMaster(u0)){try{rep({t:'kick',e:MT_KICK});ws.close()}catch(e){}return}for(const c of E.chSlots(u0)){const old=ONL.get(c);if(old&&old!==ws){try{old.send(JSON.stringify({t:'kick',e:'Tu cuenta se abrió en otro dispositivo'}));old.close(4001)}catch(e){}}}
      if(!launched()&&!isMaster(u)&&!isEarly(u)){log('pre-apertura bloqueado: uid='+u+' ids='+earlyIds(u).join(' | '));rep({t:'bad',e:'El reino abre el '+new Date(LAUNCH_AT).toLocaleString('es',{timeZone:'America/Santo_Domingo',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})+' (hora de República Dominicana). Vuelve entonces.',launch:LAUNCH_AT});try{ws.close()}catch(e){}return}
      {const q=qGate(u);if(q){rep({t:'bad',e:'El reino está lleno ('+ONL.size+'/'+MAXP+' jugadores). Eres el #'+q+' en la fila. Espera unos segundos y vuelve a entrar.',full:1,pos:q});try{ws.close()}catch(e){}return}}
-     ws.uid=u;ws.acc=u0;if(extra&&extra.ses)ws.ses=extra.ses;ONL.set(u,ws);try{SO.presence(u,1)}catch(e){}const a=E.acct(u);rep(Object.assign({t:'ok',uid:u,ent:E.ent(u)},E.chList(u),extra||{}));
+     ws.uid=u;ws.acc=u0;if(extra&&extra.ses)ws.ses=extra.ses;ONL.set(u,ws);try{SO.presence(u,1)}catch(e){}const a=E.acct(u);rep(Object.assign({t:'ok',uid:u,ent:E.ent(u)},E.chList(u),GCID?{gid:GCID}:{},extra||{}));
      if(isMaster(u0)){const o=(DB.cfg||{}).master;if(!o||o.u!==u0){DB.cfg=DB.cfg||{};DB.cfg.master={u:u0,ts:Date.now()};dirty=1;bc('cfg','master',o||null,DB.cfg.master)}}
      setTimeout(()=>E.flushDl(u),400);setTimeout(()=>{try{rep(wsvMsg())}catch(e){}},1200)};
    if(AC&&!ws.uid&&AC.pre(m,ip,rep,done,{isMaster}))return;
-   if(m.g){if(!GCID){rep({t:'bad',e:'Google no configurado'});ws.close();return}
-    gverify(String(m.g)).then(v=>{const u='g'+sha('g:'+v.sub).slice(0,20);ACC[u]={e:v.email,n:v.name,ts:Date.now()};dirty=1;done(u,{ses:newSes(u),email:v.email,name:v.name,master:isMaster(u)})}).catch(()=>{rep({t:'auth',e:'Google rechazó el inicio de sesión'})});return}
-   if(m.ses){const a=SES[sha(m.ses)];if(!a||a.x<Date.now()){rep({t:'auth'});return}ws.ses=String(m.ses);done(a.u,{email:(ACC[a.u]||{}).e,name:(ACC[a.u]||{}).n,uname:AC.unameOf(a.u)||undefined,master:isMaster(a.u)});return}
-   if(GCID||REQ){rep({t:'auth'});return}   /* con Google configurado ya no se aceptan invitados */
+   /* v587: m.g (inicio de sesión con Google) lo atiende AC.pre en accounts.js: entra a la cuenta vinculada o, si el Gmail es nuevo, pregunta antes de crear una cuenta */
+   if(m.ses){const a=SES[sha(m.ses)];if(!a||a.x<Date.now()){rep(GCID?{t:'auth',gid:GCID}:{t:'auth'});return}ws.ses=String(m.ses);done(a.u,Object.assign({email:(ACC[a.u]||{}).e,name:(ACC[a.u]||{}).n,uname:AC.unameOf(a.u)||undefined,master:isMaster(a.u)},AC.gx?AC.gx(a.u):{}));return}
+   if(GCID||REQ){rep(GCID?{t:'auth',gid:GCID}:{t:'auth'});return}   /* con Google configurado ya no se aceptan invitados */
    const u=String(m.uid||''),k=sha(m.tok);if(!/^[\w-]{3,40}$/.test(u)||!m.tok){ws.close();return}
    if(TOK[u]&&TOK[u]!==k){rep({t:'bad'});ws.close();return}if(!TOK[u]){TOK[u]=k;dirty=1}done(u);return}
   if(!ws.uid)return;const u=ws.uid;

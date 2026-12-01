@@ -14,6 +14,7 @@ function dynMk(d){if(SM[d[0]])return;const ty=d[3]|0,e={dyn:1,sync:1,sid:d[0],st
  e.mx=d[4];e.hp=d[8];if(d[2])e.nm=d[2];if(d[5])e.wsc=d[5];if(d[1]=='wwolf'){e.ww=1;e.nv=10}e.srvk=d[11]|0;if(d[12]>0)e.nv=d[12]|0;/* v433: nivel del monstruo según el servidor *//* v390: JUGABILIDAD · clase del monstruo según el servidor: 1 horda del evento, 2 cazador, 3 jefe */SM[d[0]]=e;E.push(e);NR.push(e)}
 function dynRm(id){const e=SM[id];if(!e)return;const i=E.indexOf(e);if(i>=0)E.splice(i,1);NR=NR.filter(q=>q!==e);SM[id]=null}
 window.SRWON=()=>on;
+const GSL=new Set();/* v581: mobs que se deslizan hacia la posición del servidor (antes se recorrían los 10 500 cada 33 ms) */
 function freeze(n){const t=Date.now();dynClr();SM=[];E.forEach((e,i)=>{if(i>=n||SKIP(e))return;e.sid=i;e.sync=1;e.stun=1e9;e.lt=t;SM[i]=e})}   // la IA local se apaga: manda el servidor
 N.onopen=()=>{uwJ=0;on=0;WBAD=0;PV.on=0;PV.t=null};
 N.onmsg=m=>{
@@ -65,7 +66,7 @@ function snap(m){const seen={};if(m.ud){try{window.SRUD&&SRUD(m.ud)}catch(e){}}
  if(m.dx)for(const id of m.dx)dynRm(id);if(m.dd&&!(typeof DG!=='undefined'&&DG.f))for(const d of m.dd)dynMk(d);
  LS=Date.now();if(typeof DG!=='undefined'&&DG.f)m.mb=[];for(const b of m.mb){const e=SM[b[0]];if(!e)continue;if(!e.sync){e.sync=1;e.sid=b[0];e.stun=1e9;e.gs=0}e.lt=LS;if(b[4]){e.hp=0;e.dead=1e9;if(b[4]===2)e._al=0;continue}   /* v433: 2 = retirado del mundo (territorio de mini-jefe): sin cadáver ni 💰 */
   if(e.dead>0)e.dead=0;e.stun=1e9;const dx=b[1]-e.x,dy=b[2]-e.y;e.mov=Math.abs(dx)+Math.abs(dy)>.5?1:0;
-  if(e.mov)e.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');if(Math.abs(dx)+Math.abs(dy)>220){e.x=b[1];e.y=b[2]}else{e.gx=b[1];e.gy=b[2];e.gs=1}e.hp=b[3]}
+  if(e.mov)e.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');if(Math.abs(dx)+Math.abs(dy)>220){e.x=b[1];e.y=b[2]}else{e.gx=b[1];e.gy=b[2];e.gs=1;GSL.add(e)}e.hp=b[3]}
  if(m.hv)for(const h of m.hv){if(FT.length>=60)break;FT.push({x:h[3]+Math.random()*14-7,y:h[4]-14,t:.9,d:0,o:0,k:'dm',s:String(h[1]),c:'#8fd8ff'})}
  if(m.at){const n=Date.now();for(const a of m.at)OFX.push({u:a[0],k:a[1],a:a[2],x:a[3],y:a[4],t:n,ty:a[6]||'',r:a[7]|0});if(OFX.length>80)OFX.splice(0,OFX.length-80)}pvSync()}
 function reward(m){const t=[],g=Math.round(m.g*goldM()*(1+eqT().gd/100)),auto=typeof pa==='function'&&pa('lt');
@@ -143,7 +144,7 @@ function xPos(m){const sc=xScope();if(!sc||sc!==m.k||typeof UID=='undefined')ret
   if(e.dead>0||!(e.hp>0))continue;
   if(e.xd&&n-(e.xdT||0)<900&&f>me)continue;   // lo manejo yo y mi uid es menor: el otro cede
   e.xfT=n;e.xu=f;e.xut=n;e.xd=0;
-  const dd=Math.hypot(a[1]-e.x,a[2]-e.y);if(dd>320){e.x=a[1];e.y=a[2];e.gs=0}else if(dd>3){e.gx=a[1];e.gy=a[2];e.gs=1}
+  const dd=Math.hypot(a[1]-e.x,a[2]-e.y);if(dd>320){e.x=a[1];e.y=a[2];e.gs=0}else if(dd>3){e.gx=a[1];e.gy=a[2];e.gs=1;GSL.add(e)}
   if(a[3]>0&&n-(e.xhT||0)>600)e.hp=Math.min(e.mx,a[3])}}
 function xSendPos(){const n=xN();if(n-XPT<220)return;XPT=n;const k=xScope();if(!k||k==='w'||typeof UID=='undefined')return;const me=String(UID),C=[];
  if(!xShared()){if(n-XHB>700){XHB=n;N.send({t:'wsp',k,p:[]})}return}   // solo en la cueva: solo aviso que estoy (así me descubren), sin enviar enemigos a nadie
@@ -205,7 +206,7 @@ setInterval(()=>{if(!ready()||!N.up())return;
  if(WQ.length)N.send({t:'wh',h:WQ.splice(0,12)})},100);
 setInterval(()=>{if(!on||!LS)return;const n=Date.now();if(n-LS>1500)return;   // vigilante: si el servidor no reporta un enemigo cercano en 4 s, vuelve a modo local (nunca queda inmortal)
  for(const e of NR){if(!e.sync||n-(e.lt||0)<4000||Math.abs(e.x-P.x)>800||Math.abs(e.y-P.y)>800)continue;if(e.dyn){dynRm(e.sid);continue}e.sync=0;e.stun=0;e.gs=0;e.sid=-1;if(!(e.hp>0))e.hp=Math.max(1,Math.round(e.mx*.05))}},1000);
-setInterval(()=>{const dgOn=typeof DG!=='undefined'&&DG.f&&XM.length>0;if(!on&&!dgOn)return;for(const e of (dgOn?XM:E)){if(!e||!e.gs)continue;const dx=e.gx-e.x,dy=e.gy-e.y;if(Math.abs(dx)+Math.abs(dy)<1.5){e.x=e.gx;e.y=e.gy;e.gs=0;if(dgOn)e.mov=0}else{e.x+=dx*.4;e.y+=dy*.4;if(dgOn){e.mov=1;e.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up')}}}},33);
+setInterval(()=>{const dgOn=typeof DG!=='undefined'&&DG.f&&XM.length>0;if(!on&&!dgOn)return;for(const e of (dgOn?XM:GSL)){if(!e||!e.gs){if(!dgOn)GSL.delete(e);continue}const dx=e.gx-e.x,dy=e.gy-e.y;if(Math.abs(dx)+Math.abs(dy)<1.5){e.x=e.gx;e.y=e.gy;e.gs=0;if(dgOn)e.mov=0;else GSL.delete(e)}else{e.x+=dx*.4;e.y+=dy*.4;if(dgOn){e.mov=1;e.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up')}}}},33);
 const _sk=skill;skill=function(i){const s0=P.sc?+P.sc[i]||0:0;_sk(i);if(on&&P.sc&&(+P.sc[i]||0)>s0+.2){const sp=(SP[P.cls|0]||[])[i]||{};const fd={left:Math.PI,right:0,up:-Math.PI/2,down:Math.PI/2}[P.dir||'down'];let b=null,bd=560;for(const e of E){if(!e.sync||e.dead>0)continue;const d=Math.hypot(e.x-P.x,e.y-P.y);if(d<bd){bd=d;b=e}}N.send({t:'wa',k:P.cls|0,a:b?Math.atan2(b.y-P.y,b.x-P.x):fd,ty:String(sp.t||'hit'),r:Math.round((sp.r||90)),hs:typeof hWalk=='function'?Math.round(hWalk()):54})}};
 const _atk=atk;atk=function(auto){const c0=P.cd;_atk(auto);if(on&&!(c0>0)&&P.cd>0){let b=null,bd=560;for(const e of E){if(!e.sync||e.dead>0)continue;const d=Math.hypot(e.x-P.x,e.y-P.y);if(d<bd){bd=d;b=e}}const fd={left:Math.PI,right:0,up:-Math.PI/2,down:Math.PI/2}[P.dir||'down'];N.send({t:'wa',k:P.cls|0,a:b?Math.atan2(b.y-P.y,b.x-P.x):fd})}};
 /* ===== COLISEO (v276): cliente de la arena. El servidor manda: tiempo, zona, vida igualada y premio. ===== */
@@ -567,7 +568,7 @@ M.map=function(m,X,Y,ins,sc){if(!ST.ready)return;const z=(typeof MV!='undefined'
 const css=document.createElement('style');
 css.textContent='#mjvg,#mjtn,#mjfg{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .9s;z-index:0}'
 +'#mjvg{background:radial-gradient(ellipse 72% 66% at 50% 52%,transparent 30%,rgba(var(--vg),var(--va)) 100%)}#mjtn{background:rgb(var(--tn));mix-blend-mode:multiply}'
-+'#mjfg{background:radial-gradient(60% 38% at 18% 72%,rgba(var(--fc),.3),transparent 70%),radial-gradient(52% 34% at 80% 38%,rgba(var(--fc),.24),transparent 70%),radial-gradient(45% 30% at 50% 90%,rgba(var(--fc),.2),transparent 70%);background-size:140% 140%;animation:mjfog 26s ease-in-out infinite alternate;mix-blend-mode:screen}'
++'#mjfg{background:radial-gradient(60% 38% at 18% 72%,rgba(var(--fc),.3),transparent 70%),radial-gradient(52% 34% at 80% 38%,rgba(var(--fc),.24),transparent 70%),radial-gradient(45% 30% at 50% 90%,rgba(var(--fc),.2),transparent 70%);background-size:140% 140%;animation:mjfog 26s ease-in-out infinite alternate;animation-play-state:paused;mix-blend-mode:screen}#mjfg.on{animation-play-state:running}'
 +'@keyframes mjfog{0%{background-position:0% 0%}100%{background-position:100% 60%}}'
 +'#mjban{position:fixed;left:50%;top:14%;transform:translate(-50%,-14px);z-index:99990;pointer-events:none;text-align:center;opacity:0;padding:16px 46px;background:radial-gradient(ellipse at center,rgba(0,0,0,.62) 0%,rgba(0,0,0,.4) 55%,rgba(0,0,0,0) 78%);font-family:Cinzel,Georgia,serif;color:#f6e7c1;text-shadow:0 2px 6px #000,0 0 18px rgba(0,0,0,.9);transition:opacity .7s,transform .7s;max-width:92vw}'
 +'#mjban.on{opacity:1;transform:translate(-50%,0)}#mjban b{display:block;font-size:clamp(18px,4.2vw,30px);letter-spacing:.06em}#mjban span{display:block;font-size:clamp(12px,2.6vw,15px);color:#ffd9a0;margin-top:4px}#mjban small{display:block;font-size:12px;color:#cdbf9a;margin-top:3px}';
@@ -575,13 +576,13 @@ document.head.appendChild(css);
 const mkL=id=>{const d=document.createElement('div');d.id=id;return d},tn=mkL('mjtn'),vg=mkL('mjvg'),fg=mkL('mjfg'),cv=document.getElementById('c'),par=cv&&cv.parentNode?cv.parentNode:document.body,nx=cv?cv.nextSibling:null;
 par.insertBefore(fg,nx);par.insertBefore(vg,fg);par.insertBefore(tn,vg);   /* debajo de los botones y paneles del juego; encima del lienzo */
 const bn=document.createElement('div');bn.id='mjban';document.body.appendChild(bn);
-let last=null,bt=0;
+let last=null,bt=0,fgT=0;
 M.amb=function(){if(!ST.ready||typeof P=='undefined'||!P.chosen)return;
  if(typeof modal!='undefined'&&modal)bn.classList.remove('on');   /* el aviso de entrada no se pinta sobre paneles ni diálogos */
  const w=M.where(),inDg=(typeof LZ=='function'&&LZ());let best=null,bi=0;
  for(const b of ID){const r=geo(b)&&geo(b).r;if(!r)continue;const dx=Math.max(r[0]-w.x,0,w.x-(r[0]+r[2])),dy=Math.max(r[1]-w.y,0,w.y-(r[1]+r[3])),d=Math.hypot(dx,dy),it=Math.max(0,Math.min(1,1-d/16));if(it>bi){bi=it;best=b}}
  if(inDg)bi=0;
- if(best&&bi>0){const th=THEME[best],rs=document.documentElement.style;rs.setProperty('--fc',th.fog);rs.setProperty('--vg',th.vig);rs.setProperty('--va',th.vg);rs.setProperty('--tn',th.tn);vg.style.opacity=bi.toFixed(2);fg.style.opacity=(bi*.9).toFixed(2);tn.style.opacity=(bi*.8).toFixed(2)}else{vg.style.opacity=0;fg.style.opacity=0;tn.style.opacity=0}
+ if(best&&bi>0){const th=THEME[best],rs=document.documentElement.style;rs.setProperty('--fc',th.fog);rs.setProperty('--vg',th.vig);rs.setProperty('--va',th.vg);rs.setProperty('--tn',th.tn);vg.style.opacity=bi.toFixed(2);fg.style.opacity=(bi*.9).toFixed(2);tn.style.opacity=(bi*.8).toFixed(2);fg.classList.add('on')}else{vg.style.opacity=0;fg.style.opacity=0;tn.style.opacity=0;if(fg.classList.contains('on')&&!fgT)fgT=setTimeout(()=>{fgT=0;if(fg.style.opacity==0)fg.classList.remove('on')},1100)}
  const inn=!inDg&&best&&bi>=1?best:null;
  if(inn!==last){if(inn){const s=bs(inn);
    bn.innerHTML='<b>'+THEME[inn].ic+' '+s.terr+'</b><span>⚠️ Territorio de '+s.n+' · acceso desde Nv '+s.min+'</span><small>'+((P.lv|0)<s.min?'Tu nivel aún es bajo: las criaturas de aquí son peligrosas.':'Pulsa 📖 para ver tu diario de aventuras.')+'</small>';bn.classList.add('on');clearTimeout(bt);bt=setTimeout(()=>bn.classList.remove('on'),5200);M.entered&&M.entered(inn)}

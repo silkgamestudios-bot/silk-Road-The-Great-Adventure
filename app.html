@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>App de Android · Karavan Online</title>
+<meta name="description" content="Descarga la app oficial de Karavan Online para Android: instalador firmado por Silk Games Studios, directo desde karavanonline.com, sin Google Play.">
+<link rel="canonical" href="https://karavanonline.com/app.html">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0a1a45">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="kv-cinzel-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="kv-corm-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="kv.css">
+<style>
+.ap-hero{padding:56px 0 8px;text-align:center}
+.ap-hero img{width:104px;height:104px;border-radius:24px;border:2px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.5),0 0 40px rgba(255,200,80,.25);margin:0 auto 14px;display:block}
+.ap-hero h1{font:900 clamp(30px,5.2vw,54px)/1.1 var(--title);background:linear-gradient(180deg,#fff7d8,#ffd95f 52%,#f0a21c);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.04em}
+.ap-hero p{max-width:720px;margin:12px auto 0;color:var(--mute);font-size:20px}
+.ap-card{max-width:760px;margin:26px auto 0;padding:22px 20px;border-radius:20px;border:2px solid var(--line);background:linear-gradient(180deg,rgba(22,48,106,.9),rgba(10,26,69,.94));box-shadow:0 14px 40px rgba(0,0,0,.45);text-align:center}
+.ap-card h2{font:900 15px var(--title);letter-spacing:.2em;text-transform:uppercase;color:var(--turq);margin-bottom:8px}
+.ap-card .big{font:900 22px var(--title);color:var(--gold2);margin:4px 0 12px}
+.ap-card .meta{color:var(--mute);font-size:17px;margin-top:12px}
+.ap-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.ap-hash{margin:14px auto 0;max-width:640px;text-align:left}
+.ap-hash b{display:block;font:900 12.5px var(--title);letter-spacing:.14em;color:var(--turq);text-transform:uppercase;margin-bottom:5px}
+.ap-hash code{display:block;word-break:break-all;font:600 14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--gold3);background:rgba(0,0,0,.4);border:1px dashed rgba(255,200,80,.45);border-radius:10px;padding:10px 12px}
+.ap-hash button{margin-top:8px;font:900 12px var(--title);letter-spacing:.12em;text-transform:uppercase;color:#eafffb;background:rgba(14,70,92,.9);border:1.5px solid var(--turq);border-radius:999px;padding:8px 16px;cursor:pointer}
+.ap-steps{counter-reset:s;display:grid;gap:12px;max-width:820px;margin:0 auto;list-style:none}
+.ap-steps li{counter-increment:s;position:relative;padding:15px 16px 15px 66px;border-radius:14px;background:linear-gradient(180deg,rgba(22,48,106,.85),rgba(10,26,69,.9));border:1px solid var(--line2);font-size:19px;line-height:1.4}
+.ap-steps li:before{content:counter(s);position:absolute;left:14px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:900 20px var(--title);color:#3a1f06;background:linear-gradient(180deg,#fff0b8,#ffc83d 55%,#e8890e);box-shadow:0 0 0 2px #7a420a}
+.ap-steps b{color:var(--gold2)}
+.ap-warn{max-width:820px;margin:22px auto 0;padding:15px 17px;border-radius:14px;border:2px solid rgba(255,90,90,.6);background:rgba(90,16,24,.45);font-size:18px;line-height:1.4}
+.ap-warn b{color:#ffb4a8}
+.ap-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:820px;margin:0 auto}
+@media(max-width:620px){.ap-two{grid-template-columns:1fr}.ap-steps li{padding-left:62px;font-size:18px}}
+.ap-faq{max-width:820px;margin:0 auto;display:grid;gap:10px}
+.ap-faq details{border-radius:14px;background:rgba(0,0,0,.35);border:1px solid var(--line2);padding:12px 16px}
+.ap-faq summary{cursor:pointer;font:900 14.5px var(--title);letter-spacing:.05em;color:var(--gold2)}
+.ap-faq p{margin-top:8px;font-size:18px;line-height:1.45}
+@media(max-height:560px){.ap-hero{padding:20px 0 2px}.ap-hero img{width:60px;height:60px;border-radius:15px;margin-bottom:6px}.ap-hero h1{font-size:clamp(24px,4vw,34px)}.ap-hero p{font-size:17px;margin-top:6px}.ap-card{margin-top:14px;padding:14px 16px}.ap-card .big{margin:2px 0 8px;font-size:19px}.sec{padding:52px 0}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html" aria-label="Karavan Online, inicio"><img src="icon-192.png" alt="" width="38" height="38"><span>KARAVAN<small>ONLINE</small></span></a>
+  <nav class="nav" aria-label="Principal">
+    <a href="index.html">Inicio</a>
+    <a href="app.html" class="on">📲 App</a>
+    <a href="wiki.html">Wiki</a>
+    <a href="play.html" class="play" data-play>⚔ Jugar</a>
+  </nav>
+</div></header>
+
+<main id="main">
+<section class="wrap ap-hero">
+  <img src="icon-512.png" alt="Ícono de Karavan Online" width="104" height="104">
+  <h1>Karavan Online para Android</h1>
+  <p>La app oficial de <b>Silk Games Studios</b>: pantalla completa, ícono en tu pantalla de inicio y la misma cuenta y el mismo personaje de siempre.</p>
+
+  <div class="ap-card" id="apCard" aria-live="polite">
+    <div data-st="load"><h2>Un momento…</h2><p class="meta">Buscando la última versión.</p></div>
+
+    <div data-st="ok" hidden>
+      <h2>Descarga oficial</h2>
+      <div class="big">App de Karavan Online</div>
+      <div class="ap-actions"><a class="btn btn-gold" id="apDl" href="karavan.apk" download="KaravanOnline.apk">📲 Descargar APK</a><a class="btn" href="play.html" data-play>⚔ Jugar en el navegador</a></div>
+      <p class="meta" id="apMeta"></p>
+      <div class="ap-hash" id="apHashBox"><b>Huella SHA-256 del archivo</b><code id="apHash"></code><button type="button" id="apCopy">Copiar huella</button></div>
+    </div>
+
+    <div data-st="no" hidden>
+      <h2>Muy pronto</h2>
+      <div class="big">Estamos terminando la app de Android</div>
+      <p class="meta">Mientras tanto ya puedes jugar y hasta instalar el juego como app, sin archivo APK (mira «Instalar sin APK» más abajo).</p>
+      <div class="ap-actions"><a class="btn btn-gold" href="play.html" data-play>⚔ Jugar ahora</a></div>
+    </div>
+
+    <p class="meta" id="apNotAnd" hidden>Estás en un dispositivo que no es Android. Abre esta misma página desde tu celular Android para descargar la app. En iPhone y iPad usa «Instalar sin APK».</p>
+    <noscript><p class="meta">Activa JavaScript para ver la última versión. Si no, juega en el navegador: <a href="play.html">play.html</a>.</p></noscript>
+  </div>
+</section>
+
+<section class="sec" id="como">
+  <div class="wrap">
+    <div class="sec-h"><span class="eyebrow">Instalación</span><h2>Cómo instalarla</h2><div class="orn"><i></i></div><p>Cuatro pasos y una sola vez. Android avisa con cualquier app que no viene de Google Play: es normal.</p></div>
+    <ol class="ap-steps">
+      <li><b>Toca «Descargar APK».</b> Si tu navegador pregunta si quieres conservar el archivo, elige <b>Descargar</b> o <b>Conservar</b>.</li>
+      <li><b>Ábrelo</b> desde la notificación de descarga o desde la carpeta <b>Descargas</b> de tu celular.</li>
+      <li>Si Android te dice que no puede instalar apps de esta fuente, toca <b>Ajustes</b>, activa <b>«Permitir de esta fuente»</b> para tu navegador, vuelve atrás y toca <b>Instalar</b>. Si aparece un aviso de Play Protect, toca <b>Más detalles → Instalar de todos modos</b>.</li>
+      <li>Abre <b>Karavan Online</b> desde tu pantalla de inicio e inicia sesión con tu cuenta de siempre.</li>
+    </ol>
+    <div class="ap-warn"><b>Descarga solo desde karavanonline.com.</b> Nunca instales un APK de Karavan Online que te llegue por WhatsApp, Telegram, un video u otra página: puede ser una copia falsa que roba tu cuenta. Nosotros jamás te pediremos tu contraseña fuera del juego.</div>
+  </div>
+</section>
+
+<section class="sec alt" id="sinapk">
+  <div class="wrap">
+    <div class="sec-h"><span class="eyebrow">Sin archivo</span><h2>Instalar sin APK</h2><div class="orn"><i></i></div><p>Si prefieres no descargar nada, el navegador puede instalar el juego como una app.</p></div>
+    <div class="ap-two">
+      <div class="pi"><span class="e">🤖</span><div><b>Android (Chrome)</b><span>Toca el menú <strong>⋮</strong> y luego <strong>Instalar aplicación</strong> (o «Añadir a pantalla de inicio»).</span></div></div>
+      <div class="pi"><span class="e">🍎</span><div><b>iPhone y iPad (Safari)</b><span>Toca <strong>Compartir ⬆️</strong> y luego <strong>Añadir a pantalla de inicio</strong>. Se abre a pantalla completa.</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="faq">
+  <div class="wrap">
+    <div class="sec-h"><span class="eyebrow">Preguntas</span><h2>Lo que más preguntan</h2><div class="orn"><i></i></div></div>
+    <div class="ap-faq">
+      <details><summary>¿Cuesta algo?</summary><p>No. La app es gratis, igual que jugar en el navegador.</p></details>
+      <details><summary>¿Tengo que volver a descargarla cuando el juego se actualice?</summary><p>No. La app abre el juego desde nuestros servidores, así que las novedades llegan solas. Solo publicaremos un instalador nuevo si cambia la propia app.</p></details>
+      <details><summary>¿Pierdo mi personaje o mis cosas?</summary><p>No. Tu cuenta y tu personaje viven en nuestro servidor: entras con el mismo usuario y contraseña desde la app, el navegador o la computadora.</p></details>
+      <details><summary>¿Necesito Chrome?</summary><p>La app usa Chrome (o un navegador compatible) para dibujar el juego, así que conviene tenerlo actualizado. Si tu celular no lo tiene, se abre en tu navegador normal con una barra arriba.</p></details>
+      <details><summary>¿Por qué no está en Google Play?</summary><p>Por ahora la distribuimos directamente desde nuestro sitio para poder actualizarla y cuidarla nosotros. Eso sí: descárgala solo desde esta página.</p></details>
+      <details><summary>¿Cómo sé que el archivo es el original?</summary><p>Compara la huella SHA-256 que aparece arriba con la de tu archivo descargado (hay apps gratuitas de Android que calculan la huella de cualquier archivo). Si no coincide, bórralo y descárgalo otra vez desde esta página.</p></details>
+      <details><summary>¿Qué datos usa la app?</summary><p>Los mismos que el juego en el navegador. Lee nuestra <a href="privacidad.html">política de privacidad</a>.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <img src="icon-192.png" alt="" width="76" height="76" loading="lazy">
+  <p>© Silk Games Studios · <b>Karavan Online</b> · <a href="index.html">Inicio</a> · <a href="wiki.html">Wiki</a> · <a href="privacidad.html">Privacidad</a></p>
+</div></footer>
+
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},card=$('apCard');
+  function show(st){[].forEach.call(card.querySelectorAll('[data-st]'),function(e){e.hidden=e.getAttribute('data-st')!==st})}
+  var android=/Android/i.test(navigator.userAgent||'');
+  if(!android)$('apNotAnd').hidden=false;
+  function fmtMB(n){return (n/1048576).toFixed(1).replace('.',',')+' MB'}
+  function fmtD(t){try{return new Date(t).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'})}catch(e){return ''}}
+  fetch('app.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():Promise.reject()}).then(function(j){
+    if(!j||!j.ok){show('no');return}
+    show('ok');
+    $('apMeta').textContent='Actualizada el '+fmtD(j.t)+' · '+fmtMB(j.size)+' · solo para Android';
+    $('apHash').textContent=(j.sha256||'').toUpperCase().replace(/(.{8})(?=.)/g,'$1 ');
+    $('apCopy').addEventListener('click',function(){var t=(j.sha256||'').toUpperCase(),b=this;
+      function ok(){b.textContent='¡Copiada!';setTimeout(function(){b.textContent='Copiar huella'},1800)}
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,function(){});else{var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){}a.remove()}})
+  }).catch(function(){show('no')});
+})();
+</script>
+</body>
+</html>

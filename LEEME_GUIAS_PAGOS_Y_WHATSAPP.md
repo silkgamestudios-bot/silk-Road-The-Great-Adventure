@@ -2,7 +2,7 @@
 
 Este archivo reúne las guías que antes eran archivos sueltos (PAGOS_AUTOMATICOS_BINANCE.md, USDT_MARKET_RULES.md, BNB_PAYMENTS_SETUP.md y WHATSAPP_SETUP.md) para respetar el tope de 99 archivos de la subida a GitHub. El contenido es el mismo.
 
-**Índice:** 1 · Cobro automático de gemas (Binance Pay) · 2 · Mercado USDT con garantía · 3 · Preparación de pagos BNB · 4 · WhatsApp para recuperar cuentas (al final).
+**Índice:** 1 · Cobro automático de gemas (Binance Pay) · 1b · Pagos con BTC (v590) · 2 · Mercado USDT con garantía · 3 · Preparación de pagos BNB · 4 · WhatsApp para recuperar cuentas (al final).
 
 ---
 
@@ -49,6 +49,34 @@ Al arrancar, el log de Render dice `[pay] pagos automáticos ACTIVOS`. (v401: ap
 2. En el servicio principal agregá: `BINANCE_RELAY_URL` = URL del relay (https://xxxx.onrender.com) y `RELAY_TOKEN` = la misma clave.
 3. Manual Deploy del principal. Si el relay está en plan gratis se duerme: usá Starter para que responda siempre.
 
+
+---
+
+## 1b · Pagos con BTC por Binance Pay (v590)
+
+**Qué es.** Una segunda forma de pagar las gemas: en BTC, por Binance Pay, con el precio real de Binance. Quien paga en BTC recibe un **bono de gemas** (de fábrica +10 %, sin tope de cantidad; solo para pagos en BTC). Los pagos en USDT siguen exactamente igual. Viene **apagado**.
+
+**Cómo lo ve el jugador.** Tienda de gemas → Comprar → pestaña ₿ BTC → elige un paquete (desde 3 USDT) → resumen: precio de 1 BTC en Binance, monto EXACTO en BTC (8 decimales), bono y gemas totales; ese precio vale 60 s → Confirmar → orden de 15 min con el monto, el Pay ID, el contador y los pasos. El monto en BTC no cambia aunque el precio se mueva durante esos 15 min.
+
+**Cómo funciona por dentro.**
+1. **Precio:** el servidor pide a Binance el último precio y el promedio de 5 min de BTCUSDT (rutas públicas `/api/v3/ticker/price` y `/api/v3/avgPrice`, por el mismo relay del USDT). Si Binance no responde, o los dos precios se separan más de 3 %, no se cotiza (el jugador ve «No pude obtener el precio de BTC…»).
+2. **Monto:** satoshis = precio base en USDT ÷ precio de BTC, redondeado hacia arriba, más un adicional único (hasta 0,3 %, mínimo 24 satoshis) para que dos órdenes nunca tengan el mismo monto. Cada monto queda reservado mientras la orden vive y 30 min después de vencer.
+3. **Reconocer el pago:** el mismo lector del historial de Binance Pay del USDT; para BTC cruza **moneda BTC + satoshis exactos + ventana de la orden**. Cada transacción de Binance (su ID) se acredita una sola vez.
+4. **Bono:** gemas del paquete (enteras) + bono %. El bono con decimales (por ejemplo 0,30 en el paquete de 3) se guarda exacto en un monedero oculto de la cuenta: se entregan gemas enteras y lo que sobra se suma a la próxima compra en BTC; no se pierde nada. Si hay una promo vigente mayor, vale la promo (no se suman).
+5. **Control de caída:** si al llegar el pago BTC ya bajó más de 3 % (configurable) respecto a la cotización, no se acredita solo: va a «Pagos por revisar».
+6. **Todo lo raro** (monto distinto, tarde, sin orden, más de 8 decimales) va a **Zona GM → Oro → 💳 Pagos por revisar**, con el monto en BTC. «Acreditar» solo funciona si el monto coincide exactamente con la orden.
+
+**Encenderlo (en este orden).**
+1. Sube la v590 a GitHub y haz **Manual Deploy del servicio principal Y del servicio del relay** (el relay ahora deja pasar también el precio de BTC; sin eso la cotización falla y el panel dice «¿actualizaste el relay?»).
+2. Zona GM → Gemas → ₿ Pagos con BTC → **«Solo yo»**. Los demás jugadores no ven nada.
+3. **Prueba real:** tienda → pestaña ₿ BTC → paquete de 3 USDT → desde OTRA cuenta de Binance paga por Binance Pay el monto exacto de BTC. Las gemas deben llegar solas en segundos. Si no llegan, mira en el mismo panel «Lo último que Binance dijo haber recibido» y en «Pagos por revisar»: ahí se ve cómo reporta Binance el pago en BTC (moneda, monto, tipo).
+4. Si todo salió bien: **«Todos»**. Para apagar: «Apagar» (las órdenes ya creadas se siguen acreditando).
+
+**Lo que no se pudo verificar sin Binance real.** Las pruebas usan un Binance simulado (misma llave, firma HMAC, token del relay y rutas). Cómo aparece EXACTAMENTE un pago en BTC en `GET /sapi/v1/pay/transactions` (el campo `currency`, los decimales) solo se confirma con la prueba real del paso 3.
+
+**Tesorería.** El BTC cobrado queda en tu cuenta de Binance (normalmente en Fondos). El panel muestra cuánto BTC has cobrado y cuánto vale hoy contra lo que valía al cobrarlo; cuándo venderlo es decisión tuya (esto no es asesoría financiera: el precio de BTC puede bajar).
+
+**Variables nuevas (opcionales).** `PAY_BTC_MIN` (paquete mínimo en USDT, 3). El resto (modo, bono %, minutos, control de caída) se cambia desde el panel GM.
 
 ---
 

@@ -1,8 +1,8 @@
-/* Relay mínimo para Binance: se despliega en una región permitida (Frankfurt) y reenvía solo 2 consultas de lectura.
+/* Relay mínimo para Binance: se despliega en una región permitida (Frankfurt) y reenvía solo 4 consultas de lectura (v590: + precio de BTC).
    No guarda claves: la firma la hace el servidor principal. Protegido con RELAY_TOKEN. */
 const http=require('http'),https=require('https');
 const TOKEN=String(process.env.RELAY_TOKEN||'').trim();
-const OK=new Set(['/sapi/v1/pay/transactions','/api/v3/time']);
+const OK=new Set(['/sapi/v1/pay/transactions','/api/v3/time','/api/v3/ticker/price','/api/v3/avgPrice']);
 http.createServer((req,res)=>{
  const u=new URL(req.url,'http://x');
  if(u.pathname==='/'){res.end('ok');return}

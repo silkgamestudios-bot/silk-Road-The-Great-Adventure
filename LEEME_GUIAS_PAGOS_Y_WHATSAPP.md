@@ -2,7 +2,7 @@
 
 Este archivo reúne las guías que antes eran archivos sueltos (PAGOS_AUTOMATICOS_BINANCE.md, USDT_MARKET_RULES.md, BNB_PAYMENTS_SETUP.md y WHATSAPP_SETUP.md) para respetar el tope de 99 archivos de la subida a GitHub. El contenido es el mismo.
 
-**Índice:** 1 · Cobro automático de gemas (Binance Pay) · 1b · Pagos con BTC (v590) · 2 · Mercado USDT con garantía · 3 · Preparación de pagos BNB · 4 · WhatsApp para recuperar cuentas (al final).
+**Índice:** 1 · Cobro automático de gemas (Binance Pay) · 1b · Pagos con BTC (v590) · 2 · Mercado USDT con garantía · 3 · Preparación de pagos BNB · 4 · WhatsApp para recuperar cuentas · 5 · Si el juego va lento o el Mercado dice «No se pudo cargar» (v591) (al final).
 
 ---
 
@@ -260,3 +260,20 @@ Si `/status` dice `whatsapp:no`, cuando alguien pide recuperar su cuenta el juga
 - Meta `131047`/«re-engagement»: se intentó mandar texto libre fuera de la ventana de 24 h; falta `WA_TEMPLATE`.
 - Meta `190`: token vencido o sin permisos; genera uno permanente (paso 3).
 - Twilio `63016`/`63007`: remitente o plantilla no aprobados para ese destino.
+
+
+---
+
+## 5 · Si el juego va lento o el Mercado dice «No se pudo cargar» (v591)
+
+**Qué ve el jugador.** Al abrir el Mercado de la Seda o el de Gemas: si pasan 5 s sin respuesta sale «El servidor está tardando en responder»; si falla sale «No se pudo cargar el mercado» con el **motivo** y el botón **Reintentar ahora**. El juego reintenta solo, y apenas el servidor responde, el mercado aparece.
+
+**Qué revisar tú (página `/status`, la misma de siempre).**
+1. **avisos de celulares:** cuando un celular no logra cargar el mercado dos veces seguidas, avisa solo y queda escrito ahí (ejemplo: «mercado objetos: no cargó (2 intentos): el servidor no responde (tardó más de 10 s)»). Eso te dice **a quién y por qué** le falló.
+2. **lentitud del servidor:** «retraso máximo en los últimos 10 min» (normal: pocos milisegundos; si pasa de 1 000 ms el servidor se está ahogando), «congelamientos de más de 1,5 s» y «operaciones de más de 250 ms» (con la última que fue lenta).
+3. **cortes de conexión:** `1006` = la red del jugador; `1001` = cierre normal (el jugador cerró la pestaña, o el servidor se reinició después de un Manual Deploy); `1013` = demasiadas conexiones desde una misma red.
+4. En los **Logs de Render** busca estas líneas: `[lag]` (el servidor se congeló), `[lento]` (una operación tardó), `[límite]` (un jugador pidió más de 12 operaciones por segundo) y `[mercado] sm.list «…» falló` (una parte del listado tenía un dato dañado; el resto del mercado sigue funcionando).
+
+**Si después de un Manual Deploy el mercado se queda un momento en «Cargando…»:** es normal unos segundos mientras el servidor arranca; ahora se arregla solo.
+
+**Si persiste:** mándame el texto de `/status` y lo que dice el aviso en pantalla (el motivo que sale debajo de «No se pudo cargar el mercado»).

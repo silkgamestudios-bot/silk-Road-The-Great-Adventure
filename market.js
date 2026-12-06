@@ -11,6 +11,20 @@ const col=c=>(DB[c]=DB[c]||{});
 const setDoc=(c,id,d)=>{const o=col(c)[id]||null;col(c)[id]=d;S.dirty();S.bc(c,id,o,d)};
 const delDoc=(c,id)=>{const o=col(c)[id]||null;if(o){delete col(c)[id];S.dirty();S.bc(c,id,o,null)}};
 const now=()=>Date.now();
+/* ===== v594 · CAJA DE LA TIENDA =====
+   El Mercader deposita oro en la caja de su tienda y SOLO con ese oro compra objetos y provisiones a los jugadores.
+   La caja vive en su cuenta (a.shcash): no se pierde si recoge la carreta, se desconecta o se le vence la licencia (siempre puede retirarla).
+   v595: lo que gana VENDIENDO desde la carreta también entra a la caja (la tienda se financia sola); lo retira cuando quiera. Sin oro en la caja la tienda solo vende lo que haya en el carruaje. */
+const till=a=>{const v=Math.floor(+a.shcash);return Number.isFinite(v)&&v>0?v:0};
+const nf=n=>String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const QMAX=2e9;   /* tope por operación: el cliente aplica las entregas de oro con |0 (32 bits) */
+const qty=m=>{const n=Math.floor(+m.q);return Number.isFinite(n)&&n>=1?Math.min(n,QMAX):0};   /* cantidad estricta: 0, negativos, texto o NaN no valen (int() los subiría a 1) */
+const mpb=x=>{const o={};if(x&&typeof x==='object')for(const k of PVL){const v=int(x[k],0,1e9,0);if(v)o[k]=v}return o};
+function tillErr(have,need,unit){let q=0;if(unit>0){q=Math.max(0,Math.floor(have/(unit*1.03)));while(q>0&&tax(unit*q).pay>have)q--;while(q<1000&&tax(unit*(q+1)).pay<=have)q++}
+ return have<1?'🏦 La caja de la tienda está vacía: el Mercader tiene que depositar oro para poder comprarte. Mientras tanto la tienda solo vende.':
+  '🏦 La caja de la tienda no alcanza para pagarte esto (hay '+nf(have)+' 🪙 y hacen falta '+nf(need)+' 🪙)'+(q>0?'; con ese oro te compra como mucho '+q:'')+'. El Mercader tiene que depositar más oro.'}
+function tillAdd(sid,amt){const sa=E.acct(sid),v=Math.max(0,Math.floor(+amt)||0);sa.shcash=till(sa)+v;S.dirty();return' (+'+nf(v)+' 🪙 a la caja; ahora hay '+nf(till(sa))+')'}   /* v595 */
+function tillTake(sa,pay){sa.shcash=Math.max(0,till(sa)-pay);S.dirty();const left=till(sa);return' (−'+nf(pay)+' 🪙 de la caja'+(left>0?'; quedan '+nf(left):'; ⚠️ la caja quedó vacía')+')'}
 const oid=()=>'o'+E.rid(6);
 const aucMin=o=>o.bid>0?Math.max(o.p|0,Math.ceil(o.bid*1.05)):(o.p|0);
 function provRes(pk){if(pk==='pocion')return['pot',null];if(pk==='mpocion')return['mpot',null];if(pk.startsWith('ec_'))return['ec',pk.slice(3)];return['prov',pk]}
@@ -34,7 +48,7 @@ ops['wh.list']=(u)=>{const a=E.acct(u);return{ok:1,l:wh(a).map(x=>JSON.parse(JSO
 ops['wh.deposit']=(u,m)=>{const a=E.acct(u),q=int(m.q,1,1e6,0),k=String(m.k||'');return whOnce(a,m.tx,()=>{const W=wh(a);if(m.kind==='it'){const it=E.cleanItem(m.item),r=it&&S.ECO.reg[it.id];if(!it||!it.id||!r||r.o!==u)return{e:'Objeto no válido o aún no sincronizado'};if(W.some(x=>x.type==='item'&&x.item&&x.item.id===it.id))return{e:'Ese objeto ya está en el almacén'};holdReg(it.id,'W:'+u,1);W.push({k:it.id,n:it.n,q:1,type:'item',item:it});S.dirty();E.pushEnt(u);return{ok:1,l:W.map(x=>JSON.parse(JSON.stringify(x))),itemId:it.id}}const d=whDelta(u,k,-q);if(!d)return{e:'Recurso no permitido'};const [rk,sub]=whProv(k);if(E.avail(a,rk,sub)<q)return{e:'No tienes esa cantidad sincronizada con el servidor'};const dl=E.deliver(u,Object.assign({note:'📥 Depositado en almacén'},d));const old=W.find(x=>x.type!=='item'&&x.k===k);if(old)old.q+=q;else W.push({k,n:k,q,type:'res'});S.dirty();E.pushEnt(u);return{ok:1,l:W.map(x=>JSON.parse(JSON.stringify(x))),dl}})};
 ops['wh.withdraw']=(u,m)=>{const a=E.acct(u),i=int(m.i,0,1e6,-1);return whOnce(a,m.tx,()=>{const W=wh(a),x=W[i];if(!x)return{e:'Ese objeto ya no está en el almacén'};if(m.k!=null&&String(m.k)!==String(x.k))return{e:'El almacén cambió; actualiza e inténtalo otra vez'};if(m.itemId!=null&&(!x.item||String(m.itemId)!==String(x.item.id)))return{e:'El objeto cambió; actualiza e inténtalo otra vez'};let dl=null;if(x.type==='item'){const it=E.cleanItem(x.item),r=it&&S.ECO.reg[it.id];if(!it||!r||r.o!=='W:'+u)return{e:'La propiedad del objeto no coincide'};holdReg(it.id,u,0);W.splice(i,1);dl=E.deliver(u,{item:it,note:'↩️ Retirado del almacén'});E.pushEnt(u)}else{const q=int(m.q,1,x.q|0,0);if(!q)return{e:'Cantidad inválida'};const d=whDelta(u,x.k,q);if(!d)return{e:'Recurso no permitido'};x.q-=q;if(x.q<=0)W.splice(i,1);dl=E.deliver(u,Object.assign({note:'↩️ Retirado del almacén'},d))}S.dirty();return{ok:1,l:W.map(x=>JSON.parse(JSON.stringify(x))),dl}})};
 ops['offer.new']=(u,m)=>{const a=E.acct(u),p=int(m.p,1,1e12,0);if(!p)return{e:'Precio inválido'};const GEM=m.cur==='gem';if(GEM){/* v519: mascotas, monturas y objetos también se pueden vender por 💎 (el vendedor paga 5%) */if(m.kind!=='pet'&&m.kind!=='it')return{e:'En gemas solo se venden objetos y mascotas'};if(p>100000)return{e:'El máximo es 100.000 💎'}}if(m.kind==='whit'||m.kind==='whpv'){const tx=String(m.tx||'');if(!/^[\w-]{8,64}$/.test(tx))return{e:'Identificador de publicación inválido'};if(a.whTx&&a.whTx[tx])return a.whTx[tx]}
- const id=oid(),base={u,nm:a.nm||'Jugador',p,ts:now()};if(GEM)base.cur='gem';if(a.wa)base.wa=a.wa;
+ const id=oid(),base={u,nm:a.nm||'Jugador',p,ts:now()};if(GEM)base.cur='gem';if(a.wa)base.wa=a.wa;if(m.sh&&isMerc(a)&&!GEM)base.sh=1;/* v593: oferta del carruaje: solo se compra junto a la carreta estacionada */
  if(m.kind==='it'){const c=claimItem(u,m.item);if(c.e)return c;holdReg(c.it.id,'M:'+id,1);setDoc('offers',id,Object.assign(base,{it:c.it}));return{ok:1,id}}
  if(m.kind==='whit'){const W=wh(a),i=int(m.i,0,1e6,-1),x=W[i],it=x&&x.type==='item'&&E.cleanItem(x.item),r=it&&S.ECO.reg[it.id];if(r&&r.nt)return{e:'🔒 Ese objeto es intransferible (premio del Tablón): no se puede vender, cambiar ni regalar.'};if(!it||!r||r.o!=='W:'+u|| (m.itemId!=null&&String(m.itemId)!==String(it.id)) || (m.k!=null&&String(m.k)!==String(x.k)))return{e:'Objeto no disponible en el almacén; actualiza e inténtalo otra vez'};holdReg(it.id,'M:'+id,1);W.splice(i,1);setDoc('offers',id,Object.assign(base,{it,wh:1}));const out={ok:1,id};a.whTx=a.whTx||{};a.whTx[String(m.tx)]=out;const txKeys=Object.keys(a.whTx);if(txKeys.length>200)for(const tk of txKeys.slice(0,txKeys.length-150))delete a.whTx[tk];S.dirty();return out}
  if(m.kind==='whpv'){const W=wh(a),i=int(m.i,0,1e6,-1),x=W[i],q=int(m.q,1,x&&x.q||0,0);if(!x||x.type==='item'||!q||!PVL.includes(String(m.pk||'')))return{e:'Recurso no válido'};if(m.k!=null&&String(m.k)!==String(x.k))return{e:'El almacén cambió; actualiza e inténtalo otra vez'};const pk=String(m.pk),expected=pk==='pocion'?'pot':pk==='mpocion'?'mpot':pk;if(x.k!==expected)return{e:'El recurso del almacén no coincide con el producto'};if(x.q<q)return{e:'Cantidad insuficiente en el almacén'};x.q-=q;if(x.q<=0)W.splice(i,1);setDoc('offers',id,Object.assign(base,{pv:pk,q,wh:1}));const out={ok:1,id};a.whTx=a.whTx||{};a.whTx[String(m.tx)]=out;const txKeys=Object.keys(a.whTx);if(txKeys.length>200)for(const tk of txKeys.slice(0,txKeys.length-150))delete a.whTx[tk];S.dirty();return out}
@@ -55,11 +69,11 @@ function giveBack(o){if(o.wh&&o.it){const a=E.acct(o.u),W=wh(a);holdReg(o.it.id,
 /* v410: entrega de una oferta ya pagada en USDT (la usa usdtmkt.js); no toca oro */
 function deliverOffer(o,u){const bd={note:'🛒 Compraste'};if(o.it){bd.item=o.it;bd.note+=' '+o.it.n;holdReg(o.it.id,u,0)}else if(o.pet){bd.pet=o.pet;bd.note+=' una mascota';holdReg(o.pet.id,u,0,'p')}else if(o.pv){Object.assign(bd,provDl(o.pv,o.q|0));bd.note+=' '+o.q+' de '+o.pv}else if(o.ec){bd.ec={k:o.ec,q:o.q|0};bd.note+=' '+o.q+' monedas'}else if(o.tk){tkAdd(u,o.tk,o.q|0);bd.note+=' '+(o.q|0)+' boleto(s) de plan'}
  E.deliver(u,bd)}
-ops['offer.buy']=(u,m)=>{const id=String(m.id||''),o=col('offers')[id];if(!o||o.auc)return{e:'La oferta ya no existe'};if(o.u===u)return{e:'Es tu propia oferta'};
+ops['offer.buy']=(u,m)=>{const id=String(m.id||''),o=col('offers')[id];if(!o||o.auc)return{e:'La oferta ya no existe'};if(o.u===u)return{e:'Es tu propia oferta'};if(o.sh){const nr=wgNear(u,col('shops')[o.u]);if(nr)return{e:nr}}/* v593 */
  const b=E.acct(u),t=tax(o.p),GM=o.cur==='gem';if(GM){if(E.gTot(b)<o.p)return{e:'💎 Insuficientes: te faltan '+(o.p-E.gTot(b))};if(!E.spendGems(b,o.p,0,'Compra en el mercado'))return{e:'💎 Insuficientes'};E.pushEnt(u)}else if(E.avail(b,'gold')<t.pay)return{e:'Oro insuficiente: te faltan '+(t.pay-E.avail(b,'gold'))};
  delDoc('offers',id);
  const bd={note:'🛒 Compraste'};if(!GM)bd.gold=-t.pay;if(o.it){bd.item=o.it;bd.note+=' '+o.it.n;holdReg(o.it.id,u,0)}else if(o.pet){bd.pet=o.pet;bd.note+=' una mascota';holdReg(o.pet.id,u,0,'p')}else if(o.pv){Object.assign(bd,provDl(o.pv,o.q|0));bd.note+=' '+o.q+' de '+o.pv}else if(o.ec){bd.ec={k:o.ec,q:o.q|0};bd.note+=' '+o.q+' monedas'}else if(o.tk){tkAdd(u,o.tk,o.q|0);bd.note+=' '+(o.q|0)+' boleto(s) de plan'}
- E.deliver(u,bd);if(GM){const gt=Math.floor(o.p*.95);E.grantGems(o.u,gt,0,'Venta en el mercado');E.deliver(o.u,{note:'💰 Vendiste a '+(b.nm||'un jugador')+' (+'+gt+' 💎)',tr:1})}else E.deliver(o.u,{gold:t.get,note:'💰 Vendiste a '+(b.nm||'un jugador')+' (+'+t.get+' 🪙)',tr:1});shopTr(o.u);return{ok:1}};
+ E.deliver(u,bd);if(GM){const gt=Math.floor(o.p*.95);E.grantGems(o.u,gt,0,'Venta en el mercado');E.deliver(o.u,{note:'💰 Vendiste a '+(b.nm||'un jugador')+' (+'+gt+' 💎)',tr:1})}else if(o.sh){const tk=tillAdd(o.u,t.get);E.deliver(o.u,{note:'💰 Vendiste a '+(b.nm||'un jugador')+tk,tr:1})}else E.deliver(o.u,{gold:t.get,note:'💰 Vendiste a '+(b.nm||'un jugador')+' (+'+t.get+' 🪙)',tr:1});shopTr(o.u);return{ok:1}};
 /* ---------- SUBASTAS (mascotas) ---------- */
 ops['auc.new']=(u,m)=>{const a=E.acct(u),pt=E.cleanPetS(m.pet),p=int(m.p,1,1e12,0),h=int(m.h,1,48,6);if(!pt||!pt.id||!p)return{e:'Datos inválidos'};const r=S.ECO.reg[pt.id];if(!r||r.o!==u)return{e:'Esa mascota no es tuya'};if(E.petLock(pt.id))return{e:E.petLock(pt.id)};
  /* Sin límite artificial de publicaciones: cada mascota queda en custodia del servidor. */
@@ -75,12 +89,12 @@ function aucClose(id,o){delDoc('offers',id);
 setInterval(()=>{try{const t=now();for(const id in col('offers')){const o=col('offers')[id];if(o.auc&&o.end<=t)aucClose(id,o)}}catch(e){S.log('auc error '+e.message)}},15000);
 /* ---------- TIENDAS DE MERCADERES ---------- */
 function shopView(u){const a=E.acct(u),s=col('shops')[u];if(!s)return;const R=a.res;
- const n=Object.assign({},s,{nm:a.nm||s.nm,st:R.g.map((_,i)=>E.avail(a,'g',i)),bud:Math.floor(E.avail(a,'gold')),
+ const n=Object.assign({},s,{nm:a.nm||a.pn||s.nm,st:R.g.map((_,i)=>E.avail(a,'g',i)),bud:till(a),cash:till(a),
   pst:(()=>{const o={};for(const k of PVL){const [t,s]=provRes(k);o[k]=t==='pot'?E.avail(a,'pot'):t==='ec'?E.avail(a,'ec',s):E.avail(a,'prov',s)}return o})(),ts:now()});
  col('shops')[u]=n;S.dirty();S.bc('shops',u,s,n)}
 ops['shop.set']=(u,m)=>{const a=E.acct(u);if(!isMerc(a))return{e:'Necesitas ser Mercader con la Licencia activa'};
  const ar=(x)=>Array.isArray(x)?[0,1,2,3,4].map(i=>int(x[i],0,1e12,0)):[0,0,0,0,0],mp=(x)=>{const o={};if(x&&typeof x==='object')for(const k of PVL){const v=int(x[k],0,1e12,0);if(v)o[k]=v}return o};
- const old=col('shops')[u]||{};const s={u,nm:a.nm||'Jugador',sh:String(m.sh||'').replace(/[^\p{L}\p{N} '._-]/gu,'').slice(0,24)||(a.nm+' Shop'),buy:ar(m.buy),sell:ar(m.sell),pb:mp(m.pb),ps:mp(m.ps),ib:int(m.ib,0,1000,0),tr:old.tr|0,st:[0,0,0,0,0],pst:{},bud:0,ts:now()};
+ const old=col('shops')[u]||{};const s={u,nm:a.nm||a.pn||'Jugador',sh:String(m.sh||'').replace(/[^\p{L}\p{N} '._-]/gu,'').slice(0,24),buy:ar(m.buy),sell:ar(m.sell),pb:mp(m.pb),ps:mp(m.ps),ib:int(m.ib,0,1000,0),tr:old.tr|0,st:[0,0,0,0,0],pst:{},bud:0,ts:now()};if(old.pk)s.pk=old.pk;
  col('shops')[u]=s;shopView(u);return{ok:1}};
 /* v307: Forja de Lete. Todo lo decide el servidor: materiales, oro (+3% de impuesto), probabilidad y el objeto que sale */
 const fgStat=(it,mm)=>{const sl=it.sl,K=it.k;if(sl==0)it.dm=Math.round(5*mm);else if(sl==1)it.hp=Math.round(8*mm);else if(sl==2){it.hp=Math.round(4*mm);it.dm=Math.round(1*mm)}else if(sl==3){it.dm=Math.round(2*mm);it.hp=Math.round(2*mm)}else if(sl==4)it.hp=Math.round(5*mm);else if(sl==5)it.sp=Math.round(2*mm);else{if(K==2||K==4||K==6)it.mp=Math.round(8*mm);else{it.hp=Math.round(3*mm);if(K==0)it.gd=Math.round(4*mm)}}};
@@ -202,27 +216,76 @@ ops['zz.claim']=(u,m)=>{const key=String(m.k||''),mt=/^Z(\d+)-(\d{4})-(\d{1,2})$
  if(tot<hp)return{e:'El centinela aún no ha caído'};if(mine<hp*.0005)return{e:'Tu daño fue muy bajo para recibir recompensa'};
  a.zzc[key]=1;S.dirty();const sh=mine/hp,p5=Math.min(.3,.01+sh*12),p4=Math.min(.5,.1+sh*30),x=Math.random(),c=x<p5?5:x<p5+p4?4:3;   // quien más aporta, más probabilidad de un cofre mejor (siempre con azar)
  E.deliver(u,{prov:{pk:'cf'+(c+1),q:1},note:'📦 Cofre '+KNMS[c]+' del Zodiaco'});return{ok:1,c}};
-ops['shop.close']=(u)=>{delDoc('shops',u);return{ok:1}};
-function shopOf(m,u){const sid=String(m.s||''),s=col('shops')[sid];if(!s)return{e:'La tienda ya no existe'};if(sid===u)return{e:'Es tu tienda'};const sa=E.acct(sid);if(!isMerc(sa))return{e:'Esa tienda está inactiva'};return{s,sid,sa}}
+/* ===== v593 · CARRETA ESTACIONADA =====
+   El Mercader estaciona su carreta (pk = {x,y,dg} en píxeles del mundo; dg=1 dentro de una mazmorra) y se va a farmear.
+   La tienda existe en ese lugar: para comprar o vender hay que estar cerca (el servidor mide con la posición que él mismo sigue).
+   Si el Mercader se desconecta más de 2 min, o se le vence la licencia, la carreta se recoge sola. */
+const WG_R=480,WG_GRACE=Math.max(5000,+process.env.WG_GRACE_MS||120000),WG_OFF={};   /* 2 min sin conexión y la carreta se recoge sola (WG_GRACE_MS solo para pruebas) */
+const wgPos=u=>{try{return(S.world&&S.world.where&&S.world.where(u))||null}catch(e){return null}};
+function wgNear(u,s){
+ if(!s||!s.pk)return'La carreta de este Mercader no está estacionada: no se puede comerciar a distancia';
+ if(!S.world)return'';
+ const w=wgPos(u);if(!w)return'No te encuentro en el mundo: reconecta e inténtalo otra vez';
+ if(!!w.dg!==!!s.pk.dg)return'La carreta está '+(s.pk.dg?'dentro de una mazmorra':'en el mundo abierto')+': ve hasta allá para comerciar';
+ const d=Math.hypot(w.x-s.pk.x,w.y-s.pk.y);
+ if(d>5000)return'La carreta está en otro lugar: ve hasta allá para comerciar';
+ if(d>WG_R)return'Estás lejos de la carreta ('+Math.round(d/32)+' casillas): acércate para comerciar';
+ return''}
+function wgUnpark(u){const s=col('shops')[u];if(s){const a=E.acct(u);a.shtr=Math.max(a.shtr|0,s.tr|0);S.dirty();delDoc('shops',u)}delete WG_OFF[u]}
+ops['shop.park']=(u,m)=>{const a=E.acct(u);if(!isMerc(a))return{e:'Necesitas ser Mercader con la Licencia activa'};
+ const w=wgPos(u);
+ if(S.world){if(!w)return{e:'No te encuentro en el mundo: reconecta e inténtalo otra vez'};
+  if(w.city)return{e:'🏙️ En las ciudades no se estaciona la carreta: usa el Gremio de la Seda'};
+  if(w.mj)return{e:'Aquí no se puede estacionar la carreta'}}
+ let x=int(m.x,0,1e8,-1),y=int(m.y,0,1e8,-1);
+ if(w&&(x<0||y<0||Math.hypot(x-w.x,y-w.y)>240)){x=w.x;y=w.y}
+ if(x<0||y<0)return{e:'Posición inválida'};
+ try{if(S.world&&S.world.cityAt&&S.world.cityAt(x,y)){if(w&&!S.world.cityAt(w.x,w.y)){x=w.x;y=w.y}else return{e:'🏙️ En las ciudades no se estaciona la carreta'}}}catch(e){}
+ const old=col('shops')[u]||{},cl=v=>String(v||'').replace(/[^\p{L}\p{N} '._-]/gu,'').slice(0,24);
+ const s={u,nm:a.nm||a.pn||'Jugador',sh:m.sh!=null?cl(m.sh):(old.sh||''),buy:[0,0,0,0,0],sell:[0,0,0,0,0],pb:m.pb!=null?mpb(m.pb):(old.pb||{}),ps:{},ib:m.ib!=null?int(m.ib,0,1000,0):(old.ib|0),tr:(old.tr|0)||(a.shtr|0),st:[0,0,0,0,0],pst:{},bud:0,pk:{x,y,dg:w&&w.dg?1:0,t:now()},ts:now()};
+ delete WG_OFF[u];col('shops')[u]=s;shopView(u);return{ok:1,x,y,cash:till(a)}};
+/* limpieza: carreta de un Mercader desconectado o sin licencia; tiendas de versiones anteriores sin carreta */
+setInterval(()=>{try{const t=now(),sh=col('shops');for(const u of Object.keys(sh)){const s=sh[u];if(!s)continue;
+  if(!s.pk||!isMerc(E.acct(u))){wgUnpark(u);continue}
+  const on=S.isOn?S.isOn(u):true;if(on){delete WG_OFF[u];continue}
+  if(!WG_OFF[u])WG_OFF[u]=t;else if(t-WG_OFF[u]>WG_GRACE)wgUnpark(u)}}catch(e){S.log('carreta limpieza '+e.message)}},15000);
+/* una sola vez al arrancar: las ofertas de quien ya tenía tienda abierta pasan a ser «del carruaje» */
+setTimeout(()=>{try{const sh=col('shops'),of=col('offers');let n=0;for(const id of Object.keys(of)){const o=of[id];if(o&&!o.auc&&!o.sh&&sh[o.u]&&!o.cur){const nw=Object.assign({},o,{sh:1});of[id]=nw;S.bc('offers',id,o,nw);n++}}if(n){S.dirty();S.log('carreta: '+n+' ofertas pasan al carruaje')}}catch(e){S.log('carreta migración '+e.message)}},2500);
+ops['shop.close']=(u)=>{wgUnpark(u);return{ok:1}};
+ops['shop.unpark']=ops['shop.close'];
+/* v594: caja de la tienda: consultar / depositar / retirar. Depositar exige la Licencia; retirar se puede siempre (aunque se haya vencido). */
+ops['shop.cash']=(u)=>{const a=E.acct(u);return{ok:1,cash:till(a)}};
+ops['shop.dep']=(u,m)=>{const a=E.acct(u);if(!isMerc(a))return{e:'Necesitas ser Mercader con la Licencia activa para tener caja de tienda'};
+ const have=Math.floor(E.avail(a,'gold'));const q=m.all?Math.min(have,QMAX):qty(m);
+ if(!q)return{e:have?'Pon cuánto oro quieres depositar en la caja':'No tienes oro en la bolsa para depositar'};
+ if(q>have)return{e:'No tienes tanto oro en la bolsa (tienes '+nf(have)+' 🪙)'};
+ a.shcash=till(a)+q;S.dirty();E.deliver(u,{gold:-q,note:'🏦 Depositaste '+nf(q)+' 🪙 en la caja de tu tienda (caja: '+nf(till(a))+' 🪙)'});shopView(u);return{ok:1,cash:till(a),q}};
+ops['shop.wd']=(u,m)=>{const a=E.acct(u),c=till(a);const q=m.all?Math.min(c,QMAX):qty(m);
+ if(!c)return{e:'La caja de la tienda está vacía'};if(!q)return{e:'Pon cuánto oro quieres retirar de la caja'};
+ if(q>c)return{e:'La caja solo tiene '+nf(c)+' 🪙'};
+ a.shcash=c-q;S.dirty();E.deliver(u,{gold:q,note:'🏦 Retiraste '+nf(q)+' 🪙 de la caja de tu tienda (caja: '+nf(till(a))+' 🪙)'});shopView(u);return{ok:1,cash:till(a),q}};
+function shopOf(m,u){const sid=String(m.s||''),s=col('shops')[sid];if(!s)return{e:'La tienda ya no existe'};if(sid===u)return{e:'Es tu tienda'};const sa=E.acct(sid);if(!isMerc(sa))return{e:'Esa tienda está inactiva'};const nr=wgNear(u,s);if(nr)return{e:nr};return{s,sid,sa}}
 ops['shop.buy']=(u,m)=>{const r=shopOf(m,u);if(r.e)return r;const {s,sid,sa}=r,b=E.acct(u),q=int(m.q,1,1000000,0);if(!q)return{e:'Cantidad inválida'};
  if(m.k==='g'){const i=int(m.i,0,4,-1);if(i<0)return{e:'Mercancía inválida'};const unit=s.sell[i]|0;if(!unit)return{e:'Ya no vende eso'};if(E.avail(sa,'g',i)<q)return{e:'Sin stock'};
   const t=tax(unit*q);if(E.avail(b,'gold')<t.pay)return{e:'Oro insuficiente'};
-  E.deliver(u,{gold:-t.pay,goods:{g:i,q,cost:t.pay},note:'📦 Compraste '+q+' de mercancía'});E.deliver(sid,{gold:t.get,goods:{g:i,q:-q},note:'💰 Vendiste '+q+' a '+(b.nm||'un jugador')+' (+'+t.get+' 🪙)',tr:1});shopTr(sid);return{ok:1}}
+  E.deliver(u,{gold:-t.pay,goods:{g:i,q,cost:t.pay},note:'📦 Compraste '+q+' de mercancía'});const tk=tillAdd(sid,t.get);E.deliver(sid,{goods:{g:i,q:-q},note:'💰 Vendiste '+q+' a '+(b.nm||'un jugador')+tk,tr:1});shopTr(sid);return{ok:1}}
  if(m.k==='p'){const pk=String(m.pk||'');if(!PVL.includes(pk))return{e:'Producto inválido'};const unit=(s.ps&&s.ps[pk])|0;if(!unit)return{e:'Ya no vende eso'};if(provAv(sa,pk)<q)return{e:'Sin stock'};
   const t=tax(unit*q);if(E.avail(b,'gold')<t.pay)return{e:'Oro insuficiente'};
-  E.deliver(u,Object.assign({gold:-t.pay,note:'📦 Compraste '+q+' de '+pk},provDl(pk,q)));E.deliver(sid,Object.assign({gold:t.get,note:'💰 Vendiste '+q+' de '+pk+' (+'+t.get+' 🪙)',tr:1},provDl(pk,-q)));shopTr(sid);return{ok:1}}
+  E.deliver(u,Object.assign({gold:-t.pay,note:'📦 Compraste '+q+' de '+pk},provDl(pk,q)));const tk=tillAdd(sid,t.get);E.deliver(sid,Object.assign({note:'💰 Vendiste '+q+' de '+pk+tk,tr:1},provDl(pk,-q)));shopTr(sid);return{ok:1}}
  return{e:'Operación inválida'}};
 ops['shop.sell']=(u,m)=>{const r=shopOf(m,u);if(r.e)return r;const {s,sid,sa}=r,a=E.acct(u),q=int(m.q,1,1000,0);if(!q)return{e:'Cantidad inválida'};
  if(m.k==='g'){const i=int(m.i,0,4,-1);if(i<0)return{e:'Mercancía inválida'};const unit=s.buy[i]|0;if(!unit)return{e:'Ya no compra eso'};if(E.avail(a,'g',i)<q)return{e:'No tienes tanta (sincroniza e inténtalo)'};
-  const t=tax(unit*q);if(E.avail(sa,'gold')<t.pay)return{e:'El comprador no tiene oro suficiente'};
-  E.deliver(u,{gold:t.get,goods:{g:i,q:-q},note:'💰 Vendiste '+q+' (+'+t.get+' 🪙)'});E.deliver(sid,{gold:-t.pay,goods:{g:i,q,cost:t.pay},note:'📦 Compraste '+q+' a '+(a.nm||'un jugador'),tr:1});shopTr(sid);return{ok:1}}
+  const t=tax(unit*q);if(till(sa)<t.pay)return{e:tillErr(till(sa),t.pay,unit)};
+  const tk=tillTake(sa,t.pay);
+  E.deliver(u,{gold:t.get,goods:{g:i,q:-q},note:'💰 Vendiste '+q+' (+'+t.get+' 🪙)'});E.deliver(sid,{goods:{g:i,q,cost:t.pay},note:'📦 Compraste '+q+' a '+(a.nm||'un jugador')+tk,tr:1});shopTr(sid);return{ok:1,got:t.get}}
  if(m.k==='p'){const pk=String(m.pk||'');if(!PVL.includes(pk))return{e:'Producto inválido'};const unit=(s.pb&&s.pb[pk])|0;if(!unit)return{e:'Ya no compra eso'};if(provAv(a,pk)<q)return{e:'No tienes tanto'};
-  const t=tax(unit*q);if(E.avail(sa,'gold')<t.pay)return{e:'El comprador no tiene oro suficiente'};
-  E.deliver(u,Object.assign({gold:t.get,note:'💰 Vendiste '+q+' de '+pk+' (+'+t.get+' 🪙)'},provDl(pk,-q)));E.deliver(sid,Object.assign({gold:-t.pay,note:'📦 Compraste '+q+' de '+pk,tr:1},provDl(pk,q)));shopTr(sid);return{ok:1}}
+  const t=tax(unit*q);if(till(sa)<t.pay)return{e:tillErr(till(sa),t.pay,unit)};
+  const tk=tillTake(sa,t.pay);
+  E.deliver(u,Object.assign({gold:t.get,note:'💰 Vendiste '+q+' de '+pk+' (+'+t.get+' 🪙)'},provDl(pk,-q)));E.deliver(sid,Object.assign({note:'📦 Compraste '+q+' de '+pk+tk,tr:1},provDl(pk,q)));shopTr(sid);return{ok:1,got:t.get}}
  return{e:'Operación inválida'}};
 ops['shop.item']=(u,m)=>{const r=shopOf(m,u);if(r.e)return r;const {s,sid,sa}=r,a=E.acct(u);if(!(s.ib>0))return{e:'Esta tienda no compra objetos'};
- const c=claimItem(u,m.item);if(c.e)return c;const want=Math.round(iv(c.it)*s.ib/100),t=tax(want);if(!want)return{e:'Sin valor'};if(E.avail(sa,'gold')<t.pay)return{e:'El comprador no tiene oro suficiente'};
- holdReg(c.it.id,sid,0);E.deliver(u,{gold:t.get,note:'💰 Vendiste '+c.it.n+' (+'+t.get+' 🪙)'});E.deliver(sid,{gold:-t.pay,item:c.it,note:'🎁 Compraste '+c.it.n,tr:1});shopTr(sid);return{ok:1}};
+ const c=claimItem(u,m.item);if(c.e)return c;const want=Math.round(iv(c.it)*s.ib/100),t=tax(want);if(!want)return{e:'Sin valor'};if(till(sa)<t.pay)return{e:tillErr(till(sa),t.pay,0)};
+ const tk=tillTake(sa,t.pay);holdReg(c.it.id,sid,0);E.deliver(u,{gold:t.get,note:'💰 Vendiste '+c.it.n+' (+'+t.get+' 🪙)'});E.deliver(sid,{item:c.it,note:'🎁 Compraste '+c.it.n+tk,tr:1});shopTr(sid);return{ok:1,got:t.get}};
 
 /* ---------- 🎯 RECOMPENSAS POR JUGADORES (PvP, v148) ----------
    Quien muere en PvP puede poner recompensa por la cabeza de su verdugo (oro, 💎 y/u objeto). El servidor retiene todo en custodia;
@@ -284,7 +347,7 @@ ops['seal.state']=(u)=>{const d=sgDoor(),n=Date.now();return{ok:1,dep:[0,1,2,3].
 ops['seal.put']=(u,m)=>{const a=E.acct(u),i=int(m.i,0,3,-1);if(i<0)return{e:'Sello inválido'};const d=sgDoor();if(d.open)return{e:'La puerta ya está abierta'};if(d.mem[u])return{e:'Ya pusiste tu sello'};if(d.dep[i])return{e:'Ese sello ya está puesto'};if(E.avail(a,'prov','sg'+(i+1))<1)return{e:'No tienes ese sello'};E.deliver(u,{prov:{pk:'sg'+(i+1),q:-1}});d.dep[i]=u;d.mem[u]=1;if(Object.keys(d.dep).length>=4)d.open=Date.now();S.dirty();return{ok:1,open:d.open?1:0}};
 ops['seal.enter']=(u)=>{const d=sgDoor();if(d.open&&d.mem[u])return{ok:1};return{e:d.open?'Tú no pusiste un sello: la puerta no te reconoce':'La puerta sigue sellada'}};
 
-function shopTr(sid){const s=col('shops')[sid];if(s){s.tr=(s.tr|0)+1;S.dirty()}}
+function shopTr(sid){const s=col('shops')[sid];if(s){s.tr=(s.tr|0)+1;S.dirty();try{shopView(sid)}catch(e){}}}   /* v593: los tratos y el presupuesto se ven al instante */
 const prizeOk=k=>TKA.includes(k)||(PVL.includes(k)&&!KEYK_BLOCK.has(k));
 const grant=(u,k,q,note)=>{q=Math.max(1,Math.min(1000,q|0));if(!prizeOk(k))return false;if(TKA.includes(k)){tkAdd(u,k,q);if(S.online(u))S.push(u,{t:'note',m:note||'🎁 Premio recibido'})}else E.deliver(u,Object.assign({note:note||'🎁 Premio recibido'},provDl(k,q)));return true};
 

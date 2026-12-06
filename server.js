@@ -94,9 +94,10 @@ const TB=require('./tablon')(S,E,{SO});   /* v398: Tablón de la Ruta (misiones 
 const PY=require('./pay')(S,E,{PAY_ID});
 const UM=require('./usdtmkt')(S,E,{PY,MK,CM});CM.setPY(PY);   /* v410: Mercado USDT con garantía vía Binance Pay (sin MetaMask) */
 const EMP=require('./empusa')(S,E);   /* v475: botín de Empusa */
+const CL=require('./caleta-srv')(S,E);   /* v596: LA CALETA AHOGADA (pueblo pesquero abandonado, Bodegas de 4 plantas, 500 cofres enterrados y las 6 misiones únicas de Marenka). Todo lo decide el servidor */
 const MJ=require('./minijefes')(S,E);   /* v433: MINI-JEFES (Banshee, Necromancer, Velociraptor): territorios, misiones, ofrendas, cola de arena y botín. Todo lo decide el servidor */
 const PE=require('./pets')(S,E);   /* v428: tienda de mascotas, Templo de habilidades, equipo de mascota y mercado de mascotas en gemas */
-const OPS=Object.assign({},ST.ops,MK.ops,GD.ops,SO.ops,TR.ops,SD.ops,AC.ops,CM.ops,TB.ops,PY.ops,UM.ops,PE.ops,MJ.ops);
+const OPS=Object.assign({},ST.ops,MK.ops,GD.ops,SO.ops,TR.ops,SD.ops,AC.ops,CM.ops,TB.ops,PY.ops,UM.ops,PE.ops,MJ.ops,CL.ops);
 /* Acceso anticipado: solo el master. */
 OPS['adm.lv']=(u,m)=>{if(!isMaster(u))return{e:'operación desconocida'};const n=String(m.who||'').trim().toLowerCase().slice(0,40),lv=Math.floor(+m.lv);if(!n)return{e:'Escribe el nombre del jugador'};if(!(lv>=1&&lv<=E.CFG.lvMax))return{e:'Nivel entre 1 y '+E.CFG.lvMax};
  let id=E.uidByName(n);if(!id)for(const k in (ECO.acc||{})){const q=ECO.acc[k];if(q&&[q.nm,q.pn].some(x=>x&&String(x).toLowerCase()===n)){id=k;break}}
@@ -194,7 +195,7 @@ const match=(d,w)=>!!d&&w.every(x=>x[1]==='=='&&d[x[0]]===x[2]);
 const path=require('path'),zlib=require('zlib'),PUB=path.join(__dirname,'public'),FC={};
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.webp':'image/webp','.mp3':'audio/mpeg','.ogg':'audio/ogg','.woff2':'font/woff2','.gif':'image/gif'};
 /* v404: sitio Karavan Online (kv.css, kv.js, wiki-items.js) · se quitaron los archivos del sitio viejo (site*.js/css, art.js) */
-const RAIZ=new Set(['index.html','play.html','privacidad.html','terminos.html','wiki.html','wiki-data.json','wiki-data.js','wiki-lore.js','wiki-items.js','wiki.js','kv.js','kv.css','sw.js','config.js','claude-shim.js','heroes.js','world-client.js','catalog.js','manifest.webmanifest','mapa2.js','escenarios.js','astillero.js','celest.js','app.html']);
+const RAIZ=new Set(['index.html','play.html','privacidad.html','terminos.html','wiki.html','wiki-data.json','wiki-data.js','wiki-lore.js','wiki-items.js','wiki.js','kv.js','kv.css','sw.js','config.js','claude-shim.js','heroes.js','world-client.js','catalog.js','manifest.webmanifest','mapa2.js','escenarios.js','astillero.js','celest.js','caleta.js','caleta-geo.js','fx598.js','app.html']);
 const TXT=new Set(['.html','.js','.css','.json','.webmanifest','.svg','.txt']);
 /* v237: diagnóstico en /status: versión del cliente, si los datos están en un disco permanente, cuántos usuarios y personajes hay y cuántos arranques lleva esta carpeta de datos */
 function diskInfo(){const DD=process.env.DATA_DIR||'';let sep=false,mnt=false;try{if(DD){sep=fs.statSync(DD).dev!==fs.statSync(__dirname).dev;try{const R=path.resolve(DD);mnt=fs.readFileSync('/proc/mounts','utf8').split('\n').some(l=>{const q=l.split(' ')[1];return q&&path.resolve(q.replace(/\\040/g,' '))===R})}catch(e){}}}catch(e){}return{set:!!DD,dir:DD||'(sin DATA_DIR)',perm:sep||mnt}}
@@ -203,7 +204,7 @@ function statusText(){const di=diskInfo(),nu=Object.keys(USR).length;let ns=0;tr
  return 'Karavan Online server OK'+(BUILD?' · cliente '+BUILD:'')+(world?' '+JSON.stringify(world.stats()):'')+' · cuentas:'+(AC?'si':'no')+(REQ?' · solo con cuenta':'')+(AC&&AC.mailOn()?' · correo:si':' · correo:no')+(AC&&AC.waOn&&AC.waOn()?' · whatsapp:'+AC.waProv():' · whatsapp:no')+(GCID?' · google:si':' · google:no')
   +'\ndatos: '+di.dir+' → '+(di.perm?'DISCO PERMANENTE (los datos sobreviven a los reinicios)':di.set?'⚠ carpeta normal: NO parece un disco permanente':'⚠ SIN DATA_DIR: los datos se pierden en cada reinicio')
   +'\nusuarios registrados: '+nu+' · personajes guardados: '+ns
-  +'\navisos de celulares (recargas/errores, últimos 12): '+(WHY.length?'\n  '+WHY.slice(-12).map(x=>new Date(x.t).toISOString().slice(11,19)+' '+x.b).join('\n  '):'ninguno')+'\nerrores atrapados (el servidor NO se cayó): '+ERRN+(ERRL.length?' · último: '+ERRL[ERRL.length-1].m:'')+'\ncortes de conexión (últimos 80 por código): '+(()=>{const m={};for(const x of CUT)m[x.c]=(m[x.c]||0)+1;return JSON.stringify(m)})()+' · 1006=red del jugador, 4001=cuenta abierta en otro aparato, 4002=mantenimiento, 1013=demasiadas conexiones de una misma red'+'\narranques con estos datos: '+BOOT.n+' (primero: '+fd(BOOT.first)+(BOOT.prev?' · anterior: '+fd(BOOT.prev):'')+')'}
+  +'\navisos de celulares (recargas/errores, últimos 12): '+(WHY.length?'\n  '+WHY.slice(-12).map(x=>new Date(x.t).toISOString().slice(11,19)+' '+x.b).join('\n  '):'ninguno')+'\nerrores atrapados (el servidor NO se cayó): '+ERRN+(ERRL.length?' · último: '+ERRL[ERRL.length-1].m:'')+'\ncortes de conexión (últimos 80 por código): '+(()=>{const m={};for(const x of CUT)m[x.c]=(m[x.c]||0)+1;return JSON.stringify(m)})()+' · 1006=red del jugador, 4001=cuenta abierta en otro aparato, 4002=mantenimiento, 1013=demasiadas conexiones de una misma red'+'\nlentitud del servidor: retraso máximo en los últimos 10 min '+LAG.max+' ms · congelamientos de más de 1,5 s desde el arranque: '+LAG.n+' · operaciones de más de 250 ms: '+SLOW.n+(SLOW.w?' (la última: '+SLOW.w+')':'')+'\narranques con estos datos: '+BOOT.n+' (primero: '+fd(BOOT.first)+(BOOT.prev?' · anterior: '+fd(BOOT.prev):'')+')'}
 /* v589: APP ANDROID PROPIA (TWA firmada con la llave de Silk Games, sin Google Play ni sus comisiones).
    · /.well-known/assetlinks.json → Digital Asset Links: es lo que hace que la app abra a pantalla completa, sin la barra del navegador.
      Sale de (1) el archivo assetlinks.json junto a server.js (el que entrega PWABuilder), o (2) las variables ANDROID_PACKAGE + ANDROID_SHA256 (huella SHA-256 de la FIRMA; varias separadas por coma), o (3) [] (válido, pero sin app).
@@ -263,7 +264,7 @@ const world=require('./world')(DB,log,{
  look:u=>{const a=E.acct(u);return{lv:a.lv,gt:GD.tagOf(u),sk:a.sk}},
  emRw:u=>{try{return EMP.reward(u)}catch(e){log('empusa botin '+e.stack);return null}},
  mint:(u,it)=>{const c=E.cleanItem(Object.assign({},it,{id:'s'+E.rid(8)}));if(!c)return it;S.ECO.reg[c.id]={o:u,k:'i',t:Date.now()};dirty=1;return c}});
-S.world=world;try{TR.init()}catch(e){log('terr init '+e.stack)}
+S.world=world;S.isOn=u=>ONL.has(u);try{TR.init()}catch(e){log('terr init '+e.stack)}
 function bc(c,id,o,n){for(const ws of wss.clients){if(!ws.uid)continue;for(const s in ws.subs){const b=ws.subs[s];if(b.c!==c)continue;const mo=match(o,b.w),mn=match(n,b.w);if(mo||mn)ws.send(JSON.stringify({t:'ch',sid:+s,id,d:mn?n:null}))}}}
 /* Cupo de jugadores y fila de turnos: MAX_PLAYERS=N limita los conectados a la vez (0/ausente = sin limite). Master y acceso anticipado siempre entran. */
 const MAXP=parseInt(process.env.MAX_PLAYERS||'0',10)||0,QUE=new Map();
@@ -276,6 +277,9 @@ const sumSv=d=>{try{const o=JSON.parse(d);return o&&o.ch?(String(o.nm||'?').slic
 const unm=u=>{try{return (AC&&AC.unameOf(u))||u}catch(e){return u}};const LSI=new Map();
 /* v540: el servidor NO se cae por un error suelto. Antes cualquier excepción no atrapada cerraba el proceso, Render lo reiniciaba y todos los jugadores salían al mismo tiempo ("te saca a cada rato"). Ahora se registra y sigue; si hay una ráfaga de errores (>25 en 1 min) sí se reinicia limpio guardando antes. */
 const CUT=[],ERRL=[];let ERRN=0;
+/* v591: diagnóstico de lentitud. LAG = cuánto se atrasó el reloj del servidor (si algo pesado lo bloquea, las pantallas se quedan «Cargando…»); SLOW = operaciones que tardaron más de 250 ms. Se ve en /status y en el registro de Render. */
+const SLOW={n:0,w:'',t:0},LAG={max:0,at:Date.now(),n:0,l:0};
+{let lt=Date.now();const tm=setInterval(()=>{const n=Date.now(),d=n-lt-1000;lt=n;if(n-LAG.at>6e5){LAG.max=0;LAG.at=n}if(d>LAG.max)LAG.max=d;if(d>1500){LAG.n++;if(n-LAG.l>3e4){LAG.l=n;log('[lag] el servidor estuvo congelado '+d+' ms (algo pesado bloqueó el proceso)')}}},1000);if(tm.unref)tm.unref()}
 function srvErr(k,e){try{ERRN++;const t=Date.now();ERRL.push({t,k,m:String((e&&e.stack)||e).split('\n').slice(0,3).join(' | ').slice(0,300)});if(ERRL.length>30)ERRL.shift();console.error('[v540] '+k+': '+((e&&e.stack)||e));const r=ERRL.filter(x=>t-x.t<60000).length;if(r>25){try{save(1)}catch(_){}process.exit(1)}}catch(_){}}
 process.on('uncaughtException',e=>srvErr('uncaught',e));process.on('unhandledRejection',e=>srvErr('rejection',e));
 wss.on('connection',(ws,req)=>{const og=req.headers.origin;if(ORI.length&&og&&!ORI.includes(og)&&og!=='https://'+req.headers.host&&og!=='http://'+req.headers.host){ws.close(1008);return}
@@ -312,10 +316,11 @@ wss.on('connection',(ws,req)=>{const og=req.headers.origin;if(ORI.length&&og&&!O
    try{const v=JSON.parse(r.out);S.guildSeen&&S.guildSeen(u,v.lv|0,v.cl|0);if(DB.shops&&DB.shops[u])MK.shopView(u)}catch(e){}
    rep({t:'r',rid:m.rid,ok:1,ts:sts,fix:r.fix,acked:r.acked,ent:E.ent(u)});E.flushDl(u);return}
   if(m.t==='ld'){let o=null;try{o=JSON.parse(fs.readFileSync(savePath(u),'utf8'))}catch(e){}ws.ldt=Date.now();log('[sync] ld '+unm(u)+' → '+(o?sumSv(o.d)+' (guardado hace '+Math.round((Date.now()-o.ts)/60000)+' min)':'sin partida en el servidor'));const wd=+((E.acct(u)||{}).wdt)||0;rep({t:'r',rid:m.rid,ok:1,wp:WIPE_ID+(wd?'/'+wd:''),d:o?o.d:null,ts:o?o.ts:0,by:(o&&o.by)||'',ent:E.ent(u)});setTimeout(()=>E.flushDl(u),300);return}
-  if(m.t==='x'){if(now-ws.xt>1000){ws.xt=now;ws.xn=0}if(++ws.xn>12){err('demasiadas peticiones');return}
+  if(m.t==='x'){if(now-ws.xt>1000){ws.xt=now;ws.xn=0}if(++ws.xn>12){if(now-(ws.xl||0)>1e4){ws.xl=now;log('[límite] '+u+' pidió más de 12 operaciones por segundo (última: '+String(m.op||'').slice(0,40)+')')}err('demasiadas peticiones');return}
    const opn=String(m.op||'');if(opn==='acc.out'){if(ws.ses){delete SES[sha(ws.ses)];dirty=1;ws.ses=null}rep({t:'r',rid:m.rid,ok:1});return}   /* v237: cerrar sesión invalida el token de esta conexión */
    const f=hasOwn(OPS,opn)?OPS[opn]:null;if(typeof f!=='function'){err('operación desconocida');return}
    let r;try{r=f(u,m)}catch(e){log('op '+m.op+' error '+e.stack);r={e:'error del servidor'}}
+   {const dt=Date.now()-now;if(dt>250){SLOW.n++;SLOW.w=String(m.op||'').slice(0,40)+' '+dt+' ms';if(now-SLOW.t>1e4){SLOW.t=now;log('[lento] la operación '+SLOW.w)}}}
    const fin=r=>{r=r||{e:'sin respuesta'};if(r.e)rep({t:'r',rid:m.rid,ok:0,e:r.e});else rep(Object.assign({t:'r',rid:m.rid,ok:1},r))};
    if(r&&typeof r.then==='function')r.then(fin,e=>{log('op '+m.op+' error '+(e&&e.stack));fin({e:'error del servidor'})});else fin(r);return}
   if(m.t&&m.t[0]==='w'){if(world){/* el nivel y la apariencia los pone el servidor, no el cliente */const a=E.acct(u);if(m.t==='wj'||m.t==='wm'){m.lv=a.lv;m.gt=GD.tagOf(u);m.bs=(typeof m.bs==='string'&&a.sk.includes(m.bs))?m.bs:'';a.lbs=m.bs;m.cz=Array.isArray(m.cz)?m.cz.slice(0,3).map(x=>Math.max(0,Math.min(9,x|0))):[0,0,0]}world.handle(ws,m)}else rep({t:'wx'});return}

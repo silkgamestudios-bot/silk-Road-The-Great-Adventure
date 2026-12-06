@@ -8,10 +8,10 @@ module.exports=function(S,E){
 const DB=S.DB,ops={},err=e=>({e}),now=()=>Date.now(),DAY=864e5,EXP_MS=+process.env.SEDA_EXP_MS||8*DAY,MAXO=20;
 const int=(v,a,b,d)=>{v=Math.floor(+v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
 const SM=()=>(DB.sm=DB.sm||{}),SH=()=>{const e=S.ECO;e.smh=e.smh||[];return e.smh};
-const TKN={cmb:'🎯 Combo Cazador',es:'🐗 Escolta de caravana',lic:'📜 Licencia de Mercader',vipm:'👑 VIP Mercader',vipj:'👑 VIP Jugador',pv:'⚔️ Cazador PvP',bh:'🎯 Licencia de Cazador'};
+const TKN={cmb:'🎯 Combo Cazador',es:'🐂 Escolta de caravana',lic:'📜 Licencia de Mercader',vipm:'👑 VIP Mercader',vipj:'👑 VIP Jugador',pv:'⚔️ Cazador PvP',bh:'🎯 Licencia de Cazador'};
 const tkOf=a=>(a.tk&&typeof a.tk==='object')?a.tk:(a.tk={});
 const mkF=c=>Math.max(1,Math.ceil(c*.03)),tkF=c=>Math.max(1,Math.round(c*.03));
-const canPub=u=>{if(S.isMaster(u))return true;const a=E.acct(u),t=now();return (+a.px.lt||0)>t&&(+a.px.ap||0)>t};
+const canPub=u=>{if(S.isMaster(u))return true;const a=E.acct(u),t=now(),px=(a&&a.px)||{};return (+px.lt||0)>t&&(+px.ap||0)>t};   /* v591: una cuenta antigua sin «px» ya no rompe el listado */
 const nmOf=u=>(E.acct(u)||{}).nm||'Jugador';
 const ck=it=>it.sl+'|'+it.n;
 const KEEPF=['nt','up','ar','en','el','psk','gr','rent','ty','lv'];/* v428: conserva las marcas del servidor al publicar/comprar */
@@ -87,16 +87,26 @@ ops['sm.take']=(u,m)=>{const take=m.take==='s'?'s':'b',p=int(m.p,1,1e9,0);let n=
  return Object.assign({},last||{},{ok:1,n:done,ent:E.ent(u)})};
 /* ---------- listados ---------- */
 function brief(o,u){return{id:o.id,nm:o.nm,p:o.p,q:o.q|0,mine:o.u===u?1:0,exp:o.exp,ts:o.ts|0}}
-ops['sm.list']=(u,m)=>{const mk=['i','g','t'].includes(m.mk)?m.mk:'i',M=Object.entries(SM()).map(([id,o])=>Object.assign({id},o)),out={ok:1,mk,pub:canPub(u)?1:0,mine:M.filter(o=>o.u===u).map(o=>Object.assign(brief(o,u),{mk:o.mk,sd:o.sd,cur:o.cur||'g',tk:o.tk||'',n:o.it?o.it.n:(o.n||''),it:o.it||undefined,rmin:o.rmin|0,left:sl(o.exp)})).sort((a,b)=>a.exp-b.exp)};
- const H=SH().filter(h=>h.s===u||h.b===u).slice(-40).reverse().map(h=>({ts:h.ts,mk:h.mk,w:h.w,n:h.n,p:h.p,cur:h.cur,dir:h.s===u?'v':'c',who:h.s===u?h.bn:h.sn}));out.hist=H;
- if(mk==='i'){const cat={};for(const o of M)if(o.mk==='i'){const c=cat[o.ck]=cat[o.ck]||[0,0,0];if(o.sd==='s'){c[0]++;c[2]=c[2]?Math.min(c[2],o.p):o.p}else c[1]++}out.cat=cat;
-  const k=String(m.ck||'');if(k){out.sells=M.filter(o=>o.mk==='i'&&o.sd==='s'&&o.ck===k).sort((a,b)=>a.p-b.p||a.ts-b.ts).slice(0,60).map(o=>Object.assign(brief(o,u),{it:o.it}));
+/* v591: el listado se arma POR PARTES y nunca se cae por un dato dañado (una oferta nula, un trato viejo con campos que faltan, una cuenta antigua…): si una parte falla, sale vacía y
+   queda anotada en el registro (1 vez por minuto), pero el Mercado SIEMPRE abre. Con datos sanos la respuesta es idéntica a la de antes. */
+let LERR=0,LSLOW=0;
+const part=(w,f,d)=>{try{return f()}catch(e){const t=now();if(t-LERR>6e4){LERR=t;S.log('[mercado] sm.list «'+w+'» falló y se entregó vacío: '+((e&&e.stack)||e))}return d}};
+const okH=h=>h&&typeof h==='object';
+ops['sm.list']=(u,m)=>{const t0=now(),mk=['i','g','t'].includes(m&&m.mk)?m.mk:'i',M=part('ofertas',()=>Object.entries(SM()).filter(([id,o])=>o&&typeof o==='object').map(([id,o])=>Object.assign({id},o)),[]),
+  out={ok:1,mk,pub:part('permiso',()=>canPub(u)?1:0,0),mine:part('mis ofertas',()=>M.filter(o=>o.u===u).map(o=>Object.assign(brief(o,u),{mk:o.mk,sd:o.sd,cur:o.cur||'g',tk:o.tk||'',n:o.it?o.it.n:(o.n||''),it:o.it||undefined,rmin:o.rmin|0,left:sl(o.exp)})).sort((a,b)=>a.exp-b.exp),[])};
+ out.hist=part('historial',()=>SH().filter(h=>okH(h)&&(h.s===u||h.b===u)).slice(-40).reverse().map(h=>({ts:h.ts,mk:h.mk,w:h.w,n:h.n,p:h.p,cur:h.cur,dir:h.s===u?'v':'c',who:h.s===u?h.bn:h.sn})),[]);
+ if(mk==='i'){out.cat=part('catálogo',()=>{const cat={};for(const o of M)if(o.mk==='i'&&o.ck){const c=cat[o.ck]=cat[o.ck]||[0,0,0];if(o.sd==='s'){c[0]++;c[2]=c[2]?Math.min(c[2],o.p):o.p}else c[1]++}return cat},{});
+  const k=String((m&&m.ck)||'');if(k)part('detalle del objeto',()=>{out.sells=M.filter(o=>o.mk==='i'&&o.sd==='s'&&o.ck===k).sort((a,b)=>a.p-b.p||a.ts-b.ts).slice(0,60).map(o=>Object.assign(brief(o,u),{it:o.it}));
    out.buys=M.filter(o=>o.mk==='i'&&o.sd==='b'&&o.ck===k).sort((a,b)=>b.p-a.p||a.ts-b.ts).slice(0,60).map(o=>Object.assign(brief(o,u),{rmin:o.rmin|0}));
-   const last=SH().filter(h=>h.mk==='i'&&h.w&&k.endsWith('|'+(h.w||''))).slice(-5);out.avg=last.length?Math.round(last.reduce((s,h)=>s+h.p,0)/last.length):0}}
- else if(mk==='g'){const lv=(sd)=>{const r={};for(const o of M)if(o.mk==='g'&&o.sd===sd)r[o.p]=(r[o.p]|0)+o.q;return Object.entries(r).map(([p,q])=>({p:+p,q}))};
-  out.sells=lv('s').sort((a,b)=>a.p-b.p).slice(0,40);out.buys=lv('b').sort((a,b)=>b.p-a.p).slice(0,40);const gh=SH().filter(h=>h.mk==='g').slice(-8).reverse();out.last=gh.map(h=>[h.ts,h.p,h.n]);out.avg=gh.length?Math.round(gh.reduce((s,h)=>s+h.p,0)/gh.length):0;
-  out.mineLv={s:M.filter(o=>o.mk==='g'&&o.sd==='s'&&o.u===u).reduce((s,o)=>s+o.q,0),b:M.filter(o=>o.mk==='g'&&o.sd==='b'&&o.u===u).reduce((s,o)=>s+o.q,0)}}
- else{out.tickets=M.filter(o=>o.mk==='t').sort((a,b)=>a.p-b.p||a.ts-b.ts).slice(0,80).map(o=>Object.assign(brief(o,u),{tk:o.tk,cur:o.cur}));out.have=Object.assign({},E.acct(u).tk||{})}
- out.own=E.acct(u).gem.own|0;out.tr=E.acct(u).gem.tr|0;return out};
+   const last=SH().filter(h=>okH(h)&&h.mk==='i'&&h.w&&k.endsWith('|'+(h.w||''))).slice(-5);out.avg=last.length?Math.round(last.reduce((s,h)=>s+h.p,0)/last.length):0},0)}
+ else if(mk==='g'){const lv=(sd)=>{const r={};for(const o of M)if(o.mk==='g'&&o.sd===sd)r[o.p]=(r[o.p]|0)+(o.q|0);return Object.entries(r).map(([p,q])=>({p:+p,q}))};
+  out.sells=part('gemas en venta',()=>lv('s').sort((a,b)=>a.p-b.p).slice(0,40),[]);out.buys=part('gemas pedidas',()=>lv('b').sort((a,b)=>b.p-a.p).slice(0,40),[]);
+  const gh=part('tratos de gemas',()=>SH().filter(h=>okH(h)&&h.mk==='g').slice(-8).reverse(),[]);out.last=gh.map(h=>[h.ts,h.p,h.n]);out.avg=gh.length?Math.round(gh.reduce((s,h)=>s+h.p,0)/gh.length):0;
+  out.mineLv=part('gemas mías',()=>({s:M.filter(o=>o.mk==='g'&&o.sd==='s'&&o.u===u).reduce((s,o)=>s+(o.q|0),0),b:M.filter(o=>o.mk==='g'&&o.sd==='b'&&o.u===u).reduce((s,o)=>s+(o.q|0),0)}),{s:0,b:0})}
+ else{out.tickets=part('boletos',()=>M.filter(o=>o.mk==='t').sort((a,b)=>a.p-b.p||a.ts-b.ts).slice(0,80).map(o=>Object.assign(brief(o,u),{tk:o.tk,cur:o.cur})),[]);
+  out.have=part('mis boletos',()=>{const tk=E.acct(u).tk;return Object.assign({},tk&&typeof tk==='object'?tk:{})},{})}
+ const g=part('cuenta',()=>E.acct(u).gem,null)||{};out.own=g.own|0;out.tr=g.tr|0;
+ const ms=now()-t0;if(ms>200&&now()-LSLOW>6e4){LSLOW=now();S.log('[mercado] sm.list tardó '+ms+' ms ('+M.length+' ofertas)')}
+ return out};
 migrate();sweep();setInterval(sweep,+process.env.SEDA_SWEEP_MS||60000);
 return{ops,sweep,canPub}};

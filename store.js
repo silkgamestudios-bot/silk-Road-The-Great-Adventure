@@ -114,7 +114,7 @@ ops['buff.buy']=(u,m)=>{const a=E.acct(u),now=Date.now();let k=String(m.k||''),d
  ks.forEach(z=>{a.px[z]=Math.max(now,a.px[z]||0)+d*DAY});if(vm||lc||mf)a.lic=Math.max(now,a.lic||0)+d*DAY;if(vip)a.vip=Math.max(now,a.vip||0)+d*DAY;
  S.dirty();E.pushEnt(u);S.log('[tienda] '+(a.nm||u)+' compró '+k+' '+d+'d');return{ok:1,ent:E.ent(u),cost}};
 /* ---------- 🎟️ BOLETOS VIP (v154): el mismo servicio, pero como objeto que se puede enviar o intercambiar ---------- */
-const TKN={vpf:'👑 Plan Jugador · 30 días',vph:'👑 Plan Jugador · 15 días',vmf:'🛒 Plan Mercader · 30 días',vmh:'🛒 Plan Mercader · 15 días',cmb:'🎯 Combo Cazador',es:'🐗 Escolta de caravana',lic:'📜 Licencia de Mercader',vipm:'👑 VIP Mercader',vipj:'👑 VIP Jugador',pv:'⚔️ Cazador PvP',bh:'🎯 Licencia de Cazador',vpw:'👑 Plan Jugador · 7 días (Influencer)',bx0:'⭐ Bonus de Experiencia · 2 h',bx1:'🪙 Bonus de Oro · 2 h',bx2:'🛡️ Bonus de Defensa · 2 h',bx3:'❤️ Bonus de Vida · 2 h'};
+const TKN={vpf:'👑 Plan Jugador · 30 días',vph:'👑 Plan Jugador · 15 días',vmf:'🛒 Plan Mercader · 30 días',vmh:'🛒 Plan Mercader · 15 días',cmb:'🎯 Combo Cazador',es:'🐂 Escolta de caravana',lic:'📜 Licencia de Mercader',vipm:'👑 VIP Mercader',vipj:'👑 VIP Jugador',pv:'⚔️ Cazador PvP',bh:'🎯 Licencia de Cazador',vpw:'👑 Plan Jugador · 7 días (Influencer)',bx0:'⭐ Bonus de Experiencia · 2 h',bx1:'🪙 Bonus de Oro · 2 h',bx2:'🛡️ Bonus de Defensa · 2 h',bx3:'❤️ Bonus de Vida · 2 h'};
 const tkOf=a=>(a.tk&&typeof a.tk==='object')?a.tk:(a.tk={});
 const tkRes=u=>{const r=((S.DB.cfg||{}).res||{})[u];return +r>0};
 /* v221: Gremio de Cazadores vende lazos (domar monturas). Oro con 3% de impuesto, tope diario para que no se regalen. */

@@ -57,23 +57,23 @@ let EV=[],AT=[];const XS=new Map();setInterval(()=>{const n=Date.now();for(const
 const PL=new Map(),pid=u=>{const r=DB.pres&&DB.pres[u];if(r&&r.p&&Date.now()-(+r.t||0)<30000)return String(r.p);return(DB.pmem&&DB.pmem[u]&&DB.pmem[u].pid)||''},sc=p=>p.ct.dm+1.5*p.ct.tk+6*p.ct.ut;
 const send=(ws,m)=>{if(ws.readyState===1)ws.send(JSON.stringify(m))},mvM=(m,dx,dy)=>{if(!solid(m.x+dx,m.y))m.x+=dx;if(!solid(m.x,m.y+dy))m.y+=dy};
 /* v598 · ZONAS DE CONTROL (hielo, tornado…). El cliente lanza la zona (wa, ty 'zone'); el servidor solo aplica FRENO y ATRACCIÓN a los monstruos, con límites: máximo 3 zonas por jugador (y 200 en total),
-   una cada 1,5 s, no en ciudades ni mazmorras, radio 30–220 px, duración 1–10 s, atracción ≤ 200 px/s, freno ≤ 70 %, jefes de mini-evento y Hombre Lobo no se mueven. El DAÑO sigue entrando por los hits normales (wh), con su tope por golpe. */
+   una cada 1,5 s, no en ciudades ni mazmorras, radio 30–300 px (v599: las zonas grandes del Mago y del Druida), duración 1–10 s, atracción ≤ 200 px/s, freno ≤ 70 %, jefes de mini-evento y Hombre Lobo no se mueven. El DAÑO sigue entrando por los hits normales (wh), con su tope por golpe. */
 const ZN=[];
 function znNew(p,m,zx,zy,now){
  if(p.city||p.dg||p.hp<=0||inCity(zx,zy)||solid0(zx,zy))return;
- const pl=num(m.zp,0,200,0),sl=num(m.zl,0,.7,0);if(!(pl>0||sl>0))return;
+ const pl=num(m.zp,-200,200,0),sl=num(m.zl,0,.7,0);if(!(pl!==0||sl>0))return;   /* v599: pl<0 = EMPUJE (Maremoto) */
  if(now-(p.zT||0)<1500)return;p.zT=now;
  let mine=0;for(const z of ZN)if(z.u===p.uid)mine++;
  if(mine>=3){const i=ZN.findIndex(z=>z.u===p.uid);if(i>=0)ZN.splice(i,1)}
  if(ZN.length>=200)ZN.shift();
- ZN.push({u:p.uid,x:zx,y:zy,vx:num(m.zvx,-130,130,0),vy:num(m.zvy,-130,130,0),R:num(m.r,30,220,60),t0:now,t1:now+num(m.zd,1,10,6)*1000,pl,sl})}
+ ZN.push({u:p.uid,x:zx,y:zy,vx:num(m.zvx,-200,200,0),vy:num(m.zvy,-200,200,0),R:num(m.r,30,300,60),t0:now,t1:now+num(m.zd,1,10,6)*1000,pl,sl})}
 function znTick(now){
  if(!ZN.length)return;const dt=CFG.tick/1000;
  for(let i=ZN.length-1;i>=0;i--){const z=ZN[i];if(now>=z.t1||!PL.has(z.u)){ZN.splice(i,1);continue}
   z.x+=z.vx*dt;z.y+=z.vy*dt;const rr=z.R*1.5;
   const f=m=>{if(m.dead||m.k==='mj'||m.k==='ww')return;const dx=z.x-m.x,dy=z.y-m.y,d=Math.hypot(dx,dy);if(d>rr)return;
    if(z.sl>0&&d<z.R){m.zk=m.zs>now?Math.max(m.zk||0,z.sl):z.sl;m.zs=now+600}
-   if(z.pl>0&&d>6){const s=Math.min(d,z.pl*dt*(1-Math.min(.6,(m.ty|0)/14)));mvM(m,dx/d*s,dy/d*s)}};
+   if(z.pl!==0&&d>6){const k=1-Math.min(.6,(m.ty|0)/14);if(z.pl>0){const s=Math.min(d,z.pl*dt*k);mvM(m,dx/d*s,dy/d*s)}else{const s=-z.pl*dt*k;mvM(m,-dx/d*s,-dy/d*s)}}};
   for(const m of near(z.x,z.y,rr+CFG.leash))f(m);for(const m of DYL)f(m)}}
 function step(dt,now){const act=new Set();for(const p of PL.values())for(const m of near(p.x,p.y,CFG.view+CFG.leash))act.add(m);for(const m of DYL)act.add(m);
  /* rendimiento: los jugadores atacables se agrupan por celdas; cada enemigo solo mira a los cercanos (antes revisaba a TODOS los conectados) */

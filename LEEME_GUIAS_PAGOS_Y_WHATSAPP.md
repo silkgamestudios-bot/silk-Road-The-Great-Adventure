@@ -2,7 +2,7 @@
 
 Este archivo reúne las guías que antes eran archivos sueltos (PAGOS_AUTOMATICOS_BINANCE.md, USDT_MARKET_RULES.md, BNB_PAYMENTS_SETUP.md y WHATSAPP_SETUP.md) para respetar el tope de 99 archivos de la subida a GitHub. El contenido es el mismo.
 
-**Índice:** 1 · Cobro automático de gemas (Binance Pay) · 1b · Pagos con BTC (v590) · 1c · Pagos con KARAVAN (v608) · 1d · Mercado KARAVAN entre jugadores con comisión y QR (v610) · 2 · Mercado USDT con garantía · 3 · Preparación de pagos BNB · 4 · WhatsApp para recuperar cuentas · 5 · Si el juego va lento o el Mercado dice «No se pudo cargar» (v591) (al final).
+**Índice:** 1 · Cobro automático de gemas (Binance Pay) · 1b · Pagos con BTC (v590) · 1c · Pagos con KARAVAN (v608) · 1d · Mercado KARAVAN entre jugadores con comisión y QR (v610) · 1e · Topes, requisitos y tablero de la economía (v611) · 2 · Mercado USDT con garantía · 3 · Preparación de pagos BNB · 4 · WhatsApp para recuperar cuentas · 5 · Si el juego va lento o el Mercado dice «No se pudo cargar» (v591) (al final).
 
 ---
 
@@ -100,6 +100,7 @@ Al arrancar, el log de Render dice `[pay] pagos automáticos ACTIVOS`. (v401: ap
 | `KVT_PRICE_MODE` | `dexscreener` (por defecto: precio real del pool) o `fixed` (solo devnet, para pruebas). |
 | `KVT_FIXED_USD` | Precio fijo en dólares (solo con `fixed` y solo en devnet). Ejemplo: `0.0005`. |
 | `KVT_PRICE_URL` | Opcional: otro servicio de precios con el mismo formato que DexScreener. |
+| `KVT_POOL` | **Opcional, muy recomendada en mainnet (v611).** La dirección del pool OFICIAL en DexScreener (`pairAddress`, la copias de la página del pool). Si la pones, el juego solo usa el precio de ESE pool. Sin ella, cualquiera podría crear otro pool con tu token y un precio inflado, y el juego podría tomarlo. |
 
 **Probar en devnet, un paso a la vez**
 1. Crea (aparte) un token de prueba en devnet y una wallet de tesorería de prueba. En Render → Environment pon `KVT_CLUSTER=devnet`, `KVT_RPC_URL`, `KVT_MINT`, `KVT_TREASURY`, `KVT_PRICE_MODE=fixed` y `KVT_FIXED_USD=0.0005`. Guarda y haz **Manual Deploy**.
@@ -109,7 +110,7 @@ Al arrancar, el log de Render dice `[pay] pagos automáticos ACTIVOS`. (v401: ap
 5. Prueba también: pagar de más (se acredita y queda un aviso), pagar de menos (NO se acredita y va a «Pagos en KARAVAN por revisar») y dejar vencer una orden.
 6. Cuando todo salga bien en devnet y quieras ir a dinero real: crea el token real, el pool y los bloqueos (aparte), cambia las variables a mainnet (`KVT_CLUSTER=mainnet-beta`, `KVT_RPC_URL`, `KVT_MINT`, `KVT_TREASURY`), **borra** `KVT_PRICE_MODE=fixed` y `KVT_FIXED_USD`, haz Manual Deploy, repite la prueba con **un pago real pequeño en «Solo yo»** y solo entonces enciende **🟢 Todos**.
 
-**Qué protege el cobro.** Cotiza con el **menor** entre el precio actual y el promedio de 5 min; se niega si el pool tiene menos liquidez que el mínimo (1,000 USD de fábrica), si el precio da un salto brusco (15 % contra el promedio) o si todavía está calibrando (primeros 60 s de precios); si el precio cae más del control (5 %) entre la cotización y el pago, el pago va a revisión; topes por jugador (100 USDT) y en total (300 USDT) cada 24 h; una transacción se acredita una sola vez; todo lo raro (pago corto, tardío, anterior a la orden, ingreso sin orden, transacción ilegible) va a la lista de revisión. Todo se ajusta en el panel GM.
+**Qué protege el cobro.** Cotiza con el **menor** entre el precio actual y el promedio de 5 min; se niega si el pool tiene menos **dinero real** que el mínimo (1,000 USD de fábrica; desde la v611 cuenta solo lo que los jugadores pusieron en SOL o USDC, porque el «liquidez» total de DexScreener también cuenta tus KARAVAN y en un pool de un solo lado parece mucho sin que haya un solo dólar), si el precio da un salto brusco (15 % contra el promedio) o si todavía está calibrando (primeros 60 s de precios); si el precio cae más del control (5 %) entre la cotización y el pago, el pago va a revisión; topes por jugador (100 USDT) y en total (300 USDT) cada 24 h; una transacción se acredita una sola vez; todo lo raro (pago corto, tardío, anterior a la orden, ingreso sin orden, transacción ilegible) va a la lista de revisión. Todo se ajusta en el panel GM.
 
 **Pagos por revisar.** «💎 Acreditar» solo aparece si lo recibido alcanza el monto de la orden; «✔ Resuelto» saca el aviso de la lista (por ejemplo, después de devolver un sobrante a mano). Los ingresos sin orden y los sobrantes son solo informativos.
 
@@ -167,6 +168,36 @@ Reglas fijas: precio mínimo 1 KARAVAN (la comisión se redondea hacia abajo, en
 - **El comprador paga la pequeña tarifa de red de Solana** y, si el vendedor o la tesorería nunca han tenido ese token, también la renta de crear su cuenta de token (unos 0.002 SOL, una sola vez). Avísalo a tus jugadores: necesitan un poco de SOL.
 - Las reglas de decimales, token clásico y revocar la autoridad de acuñar son las de 1c.
 - Esto no es asesoría financiera ni legal: cobrar una comisión en un token puede tener implicaciones legales y de impuestos según el país. Consulta con un abogado y un contador antes de lanzar o vender un token y no prometas ganancias a nadie.
+
+---
+
+## 1e · Topes diarios, requisitos para vender y tablero de la economía (v611)
+
+**Qué es.** Un paquete de protecciones para cuidar la economía **antes** de lanzar el token. Nada cambia precios ni comisiones. Se maneja en **Zona GM › 🪙 Oro › 🧱 Topes y medición** y en **Zona GM › Gemas › ◎ Mercado KARAVAN**. Archivo nuevo: `limits.js` (si algo de él fallara, el juego sigue como antes).
+
+**Los topes (todos por CUENTA, con todos sus personajes juntos, en una ventana móvil de 24 horas; el master nunca tiene topes; «0» = sin tope).**
+
+| Tope | De fábrica | Dónde se cambia |
+|---|---|---|
+| Gemas que una cuenta puede **comprar con oro** en el Mercado de Gemas | 10 por día | 🧱 Topes y medición |
+| Oro que una cuenta puede **entregar** en trato directo | 100.000 por día | 🧱 Topes y medición |
+| **Enviar gemas** a otro jugador: nivel y antigüedad de la cuenta | Nivel 6 y 3 días | 🧱 Topes y medición |
+| **Vender** en el Mercado KARAVAN: nivel y antigüedad | Nivel 6 y 3 días | ◎ Mercado KARAVAN |
+| Publicaciones por día en el Mercado KARAVAN | 5 (2 en los primeros 30 días de la cuenta) | ◎ Mercado KARAVAN |
+| KARAVAN publicados por día y cuenta | sin tope (se fija al lanzar el token) | ◎ Mercado KARAVAN |
+| Cuenta ligada a Google para vender | apagado | ◎ Mercado KARAVAN |
+
+Además: **una wallet de cobro = una cuenta** (la wallet que una cuenta deja queda 30 días sin poder usarla otra). **Comprar** en el Mercado KARAVAN sigue pidiendo solo el 👑 Plan Jugador. El master y los probadores (en 🟡 «Solo yo y probadores») no tienen estos requisitos, para que puedas probar con cuentas nuevas.
+
+**Por qué el tope de gemas con oro.** El oro lo calcula el cliente y el servidor solo lo valida contra un techo por hora; si alguien inflara oro con un cliente modificado, el camino a dinero real sería: oro → gemas (Mercado de Gemas) → KARAVAN. El tope de 10 gemas por día por cuenta limita ese camino aunque el oro esté inflado.
+
+**El tablero (solo lectura).** Se calcula al abrir 🧱 Topes y medición: contadores por día (gemas compradas, enviadas, oro en trato directo, publicaciones y bloqueos), **oro por hora de juego validado por el antitrampas por nivel** (mediana, p95, máximo, cuántos van 10 veces sobre la mediana y el techo del antitrampas), cuentas **cerca del techo**, concentración del oro, cuentas que **comparten WhatsApp, conexión o wallet de cobro**, precio y movimiento del Mercado de Gemas y ventas del Mercado KARAVAN. **Úsalo así:** deja correr unas 2 semanas con jugadores reales y mira la **mediana** de cada nivel; si el techo del antitrampas está muy por encima de lo normal, puedes bajarlo con confianza (eso se hace en otra versión, con datos). Las cuentas repetidas son **pistas, no pruebas** (una familia o un cíber comparten conexión): no sanciones solo por eso.
+
+**Privacidad.** Para el cruce de conexiones se guarda un **hash con sal** de la conexión (no la IP), máximo 4 por cuenta y 30 días. Ya está dicho en la política de privacidad.
+
+**El seguro del pool de un solo lado.** Si tu pool nace con solo KARAVAN (los jugadores ponen el SOL/USDC), DexScreener muestra «liquidez» por el valor de tus propios KARAVAN y eso **no es dinero**. Desde la v611 el juego mide el **dinero real** (el lado SOL/USDC) y solo cobra si supera el mínimo del panel (**Pagos KARAVAN › Dinero real mínimo en el pool**, 1,000 USD de fábrica). Mientras el pool no tenga ese dinero, el pago con KARAVAN dice «todavía es muy baja» y **no cobra**: es lo que se quiere. Pon también `KVT_POOL` (tabla de 1c) para que solo cuente tu pool. Si DexScreener no mostrara el lado SOL/USDC de tu pool, el panel te lo dirá («todavía no tiene dinero real»): en ese caso, y solo mientras lo resuelves, puedes poner el mínimo en 0 (usa el total de DexScreener: **menos seguro**).
+
+**Qué NO hace.** No cambia el techo del antitrampas (primero se mide el oro honesto), no toca precios ni comisiones, no hace baneos automáticos y no es asesoría financiera ni legal.
 
 ---
 

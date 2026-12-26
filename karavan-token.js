@@ -1,5 +1,5 @@
 'use strict';
-/* Karavan Online · PAGOS CON EL TOKEN KARAVAN (token SPL en Solana) · v608
+/* Karavan Online · PAGOS CON EL TOKEN KARAVAN (token SPL en Solana) · v608 (v611: la guarda de liquidez mide el dinero REAL del pool)
    Solo LEE la cadena: el servidor NO tiene llaves, NO firma, NO mueve fondos y NO acuña nada. Quien paga lo hace desde su wallet
    hacia la wallet de tesorería; el servidor mira la cadena, comprueba el pago y acredita las gemas UNA sola vez.
 
@@ -19,6 +19,7 @@
      KVT_COMMITMENT   finalized (por defecto) o confirmed
      KVT_PRICE_MODE   dexscreener (por defecto) o fixed (solo devnet, para pruebas) · KVT_FIXED_USD precio fijo en USD
      KVT_PRICE_URL    (opcional) base del servicio de precios; por defecto https://api.dexscreener.com/latest/dex/tokens/
+     KVT_POOL         (v611, recomendado en mainnet) dirección del pool OFICIAL en DexScreener (pairAddress): si se pone, solo se usa el precio de ESE pool
    Seguridad: la identidad sale de la sesión; paquete y gemas los fija el servidor; el cliente solo ve y pide; enteros BigInt;
    la URL del RPC nunca se muestra (puede llevar una llave): solo su host. */
 const crypto=require('crypto');
@@ -55,6 +56,7 @@ const CLUSTER=(envv('KVT_CLUSTER')||'devnet').toLowerCase(),RPC=envv('KVT_RPC_UR
 const COMMIT=envv('KVT_COMMITMENT')==='confirmed'?'confirmed':'finalized';
 const PXMODE=(envv('KVT_PRICE_MODE')||'dexscreener').toLowerCase(),FIXED=envv('KVT_FIXED_USD');
 const PXURL=(envv('KVT_PRICE_URL')||'https://api.dexscreener.com/latest/dex/tokens/').replace(/\/?$/,'/');
+const POOL=isKey(envv('KVT_POOL'))?envv('KVT_POOL'):'';   /* v611: pool oficial (opcional). Cualquiera puede crear otro pool con el mismo token: con esto el juego solo mira el suyo */
 const GENESIS={'devnet':'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG','mainnet-beta':'5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'};
 const TEST=CLUSTER!=='mainnet-beta';
 const QTTL=Math.max(5000,Math.min(120000,+process.env.KVT_QUOTE_MS||60000));   /* la cotización que ve el jugador vale 60 s (KVT_QUOTE_MS solo para pruebas) */
@@ -97,19 +99,23 @@ async function probe(){
  CH=st;lastProbe=now();return st}
 
 /* ---------- precio de KARAVAN (USD por token ×10^18): muestras cada 30 s, promedio de 5 min y controles ---------- */
-const PX={p:0n,t:0,liq:0,src:'',err:'',h:[]};
+const PX={p:0n,t:0,liq:0,liqt:0,src:'',err:'',h:[]};   /* liq = dinero REAL del pool en USD (lado SOL/USDC); liqt = lo que DexScreener cuenta en total (cuenta también los KARAVAN al precio de mercado) */
 const pxStr=v=>{if(typeof v==='number')return Number.isFinite(v)&&v>0?v.toFixed(PS):'';v=String(v==null?'':v).trim();if(/e/i.test(v)){const n=Number(v);return Number.isFinite(n)&&n>0?n.toFixed(PS):''}return v};
 async function pxFetch(){
  const t=now();
- try{let p,liq=0,src='';
-  if(PXMODE==='fixed'){p=parseDec(FIXED,PS);liq=1e15;src='fijo (prueba)'}
+ try{let p,liq=0,liqt=0,src='';
+  if(PXMODE==='fixed'){p=parseDec(FIXED,PS);liq=1e15;liqt=1e15;src='fijo (prueba)'}
   else{
    const r=await fetch(PXURL+MINT,{headers:{accept:'application/json'},signal:AbortSignal.timeout(7000)});if(!r.ok)throw new Error('servicio de precios HTTP '+r.status);
-   const j=await r.json(),L=(Array.isArray(j&&j.pairs)?j.pairs:[]).filter(x=>x&&x.chainId==='solana'&&x.baseToken&&x.baseToken.address===MINT&&+(x.liquidity&&x.liquidity.usd)>0&&/^\d+(\.\d+)?$/.test(pxStr(x.priceUsd)));
-   if(!L.length)throw new Error('todavía no hay un pool con liquidez para este token');
-   L.sort((a,b)=>+b.liquidity.usd-+a.liquidity.usd);const q=L[0];p=parseDec(pxStr(q.priceUsd),PS);liq=+q.liquidity.usd;src=String(q.dexId||'dex').slice(0,12)+':'+String(q.pairAddress||'').slice(0,6)}
+   const j=await r.json(),all=(Array.isArray(j&&j.pairs)?j.pairs:[]).filter(x=>x&&x.chainId==='solana'&&x.baseToken&&x.baseToken.address===MINT&&/^\d+(\.\d+)?$/.test(pxStr(x.priceUsd))&&(!POOL||String(x.pairAddress||'')===POOL));
+   /* v611: DINERO REAL del pool = el lado SOL/USDC (liquidity.quote × precio de esa moneda en USD = priceUsd ÷ priceNative). El «liquidity.usd» de DexScreener cuenta también los KARAVAN al precio de mercado:
+      en un pool que nace con solo KARAVAN eso parece mucha liquidez sin que haya un solo dólar de verdad. Con el mínimo en 0 (Zona GM) no se exige dinero real y vale el total de DexScreener (menos seguro). */
+   const realOf=x=>{const l=x.liquidity||{},qn=+l.quote,pn=+x.priceNative,pu=+x.priceUsd;return qn>0&&pn>0&&pu>0?qn*pu/pn:0},totOf=x=>+((x.liquidity||{}).usd)||0,need=cfg().liq>0;
+   const L=all.filter(x=>need?realOf(x)>0:totOf(x)>0);
+   if(!L.length)throw new Error(all.length?(need?'el pool todavía no tiene dinero real (SOL o USDC) del lado de cobro':'el pool no reporta liquidez'):(POOL?'DexScreener todavía no muestra el pool oficial (KVT_POOL)':'todavía no hay un pool con liquidez para este token'));
+   L.sort((a,b)=>need?realOf(b)-realOf(a):totOf(b)-totOf(a));const q=L[0];p=parseDec(pxStr(q.priceUsd),PS);liq=need?realOf(q):totOf(q);liqt=totOf(q);src=String(q.dexId||'dex').slice(0,12)+':'+String(q.pairAddress||'').slice(0,6)}
   if(!(p>0n))throw new Error('precio inválido');
-  PX.p=p;PX.t=t;PX.liq=liq;PX.src=src;PX.err='';PX.h.push({t,p});PX.h=PX.h.filter(x=>t-x.t<20*60000).slice(-90)}
+  PX.p=p;PX.t=t;PX.liq=liq;PX.liqt=liqt;PX.src=src;PX.err='';PX.h.push({t,p});PX.h=PX.h.filter(x=>t-x.t<20*60000).slice(-90)}
  catch(e){PX.err=String((e&&e.message)||e).slice(0,160)}
  lastPx=t}
 function twap(){const t=now(),w=PX.h.filter(x=>t-x.t<=PXWIN);if(!w.length)return{n:0,p:0n,span:0};let s=0n;for(const x of w)s+=x.p;return{n:w.length,p:s/BigInt(w.length),span:w[w.length-1].t-w[0].t}}
@@ -117,11 +123,11 @@ function twap(){const t=now(),w=PX.h.filter(x=>t-x.t<=PXWIN);if(!w.length)return
 function quotePrice(){
  const c=cfg(),t=now();
  if(!PX.p||t-PX.t>Math.max(90000,PX_MS*3))throw new Error('No pude obtener el precio de KARAVAN ahora mismo: intenta de nuevo en un minuto');
- if(PXMODE!=='fixed'&&PX.liq<c.liq)throw new Error('La liquidez del pool todavía es muy baja para cobrar con seguridad');
+ if(PXMODE!=='fixed'&&PX.liq<c.liq)throw new Error('La liquidez real del pool (el dinero en SOL o USDC) todavía es muy baja para cobrar con seguridad');
  const w=twap();
  if(PXMODE!=='fixed'&&(w.n<3||w.span<60000))throw new Error('El precio de KARAVAN se está calibrando: intenta de nuevo en uno o dos minutos');
  if(PXMODE!=='fixed'&&w.p>0n){const a=PX.p>w.p?PX.p-w.p:w.p-PX.p;if(a*100n>w.p*BigInt(c.dev))throw new Error('El precio de KARAVAN se mueve demasiado rápido ahora mismo: intenta de nuevo en unos minutos')}
- const p=w.p>0n&&w.p<PX.p?w.p:PX.p;return{p,spot:PX.p,twap:w.p,liq:PX.liq}}
+ const p=w.p>0n&&w.p<PX.p?w.p:PX.p;return{p,spot:PX.p,twap:w.p,liq:PX.liq,liqt:PX.liqt}}
 const pxView=p=>fmtUnits(p,PS);
 
 /* ---------- topes de venta (24 h móviles) ---------- */
@@ -295,7 +301,7 @@ async function treasuryBal(){if(!CH.ok)return null;if(balCache&&now()-lastBal<15
 ops['adm.kvt.get']=async(u)=>{if(!S.isMaster(u))return err('Solo el master');
  const c=cfg(),d=G(),t=now();let pe='',px=null;
  if(configured()&&c.m>0&&now()-PX.t>PX_MS)await pxFetch();
- try{const q=quotePrice();px={p:pxView(q.p),spot:pxView(q.spot),twap:q.twap?pxView(q.twap):'',liq:Math.round(q.liq),age:t-PX.t,src:PX.src}}catch(e){pe=String((e&&e.message)||e);px=PX.p?{p:'',spot:pxView(PX.p),twap:twap().p?pxView(twap().p):'',liq:Math.round(PX.liq),age:t-PX.t,src:PX.src}:null}
+ try{const q=quotePrice();px={p:pxView(q.p),spot:pxView(q.spot),twap:q.twap?pxView(q.twap):'',liq:Math.round(q.liq),liqt:Math.round(q.liqt||0),age:t-PX.t,src:PX.src}}catch(e){pe=String((e&&e.message)||e);px=PX.p?{p:'',spot:pxView(PX.p),twap:twap().p?pxView(twap().p):'',liq:Math.round(PX.liq),liqt:Math.round(PX.liqt||0),age:t-PX.t,src:PX.src}:null}
  if(configured()&&c.m>0&&now()-lastProbe>60000)await probe();
  let n=0,tok=0n,usd=0,pend=0;for(const id in d.o){const o=d.o[id];if(o.st==='paid'){n++;tok+=BigInt(o.rcv||o.a);usd+=o.b}else if(o.st==='p'&&t<o.x)pend++}
  const l=Object.values(d.o).sort((a,b)=>b.t-a.t).slice(0,15).map(o=>({id:o.id,nm:String((E.acct(o.u)||{}).nm||o.u).slice(0,20),b:o.b,amt:fmtUnits(o.a,o.dec),st:o.st==='paid'?'paid':(o.st==='p'&&t<o.x?'p':'exp'),how:o.how||'',t:o.t,tx:o.tx||'',snd:o.snd||''}));
@@ -307,11 +313,11 @@ ops['adm.kvt.get']=async(u)=>{if(!S.isMaster(u))return err('Solo el master');
 ops['adm.kvt.set']=(u,m)=>{if(!S.isMaster(u))return err('Solo el master');
  const cf=DB.cfg=DB.cfg||{},old=cfg(),by=String((E.acct(u)||{}).nm||u).slice(0,18),n=(v,d,lo,hi)=>{if(v==null||v==='')return d;v=Math.round(+v);return Number.isFinite(v)&&v>=lo&&v<=hi?v:null};
  const nw={m:n(m.m,old.m,0,2),ttl:n(m.ttl,old.ttl,5,60),gd:n(m.gd,old.gd,0,50),dev:n(m.dev,old.dev,1,60),liq:n(m.liq,old.liq,0,1e7),dcap:n(m.dcap,old.dcap,0,1e6),acap:n(m.acap,old.acap,0,1e5),ev:n(m.ev,old.ev,0,100)};
- if(Object.values(nw).some(x=>x==null))return err('Revisa los valores: modo 0 a 2, vigencia 5 a 60 min, caída 0 a 50 %, salto 1 a 60 %, liquidez mínima ≥ 0, topes ≥ 0, eventos 0 a 100 %');
+ if(Object.values(nw).some(x=>x==null))return err('Revisa los valores: modo 0 a 2, vigencia 5 a 60 min, caída 0 a 50 %, salto 1 a 60 %, dinero real mínimo en el pool ≥ 0, topes ≥ 0, eventos 0 a 100 %');
  if(nw.m>0&&!configured())return err('Primero faltan variables en Render: '+why());
  if(nw.m===2&&!CH.ok)return err('No puedo encender para todos: la comprobación de la cadena falla ('+(CH.err||'sin comprobar')+')');
  cf.kvt=Object.assign({},nw,{ts:now(),by:String((E.acct(u)||{}).nm||u).slice(0,20)});S.dirty();
- const txt='modo '+['APAGADO','solo master','todos'][nw.m]+' · orden '+nw.ttl+' min · caída '+nw.gd+' % · salto '+nw.dev+' % · liquidez mín. '+nw.liq+' · topes '+nw.dcap+'/'+nw.acap+' USDT';S.log('[master] pagos KARAVAN: '+txt+(TEST?' · DEVNET':''));
+ const txt='modo '+['APAGADO','solo master','todos'][nw.m]+' · orden '+nw.ttl+' min · caída '+nw.gd+' % · salto '+nw.dev+' % · dinero real mín. en el pool '+nw.liq+' USD · topes '+nw.dcap+'/'+nw.acap+' USDT';S.log('[master] pagos KARAVAN: '+txt+(TEST?' · DEVNET':''));
  try{const e=S.ECO;e.gm=e.gm||{};e.gm.log=e.gm.log||[];e.gm.log.unshift({t:now(),by,k:'kvt',to:'',q:0,m:txt.slice(0,80)});if(e.gm.log.length>200)e.gm.log.length=200;S.dirty()}catch(x){}
  if(nw.m>0){probe().then(()=>pxFetch()).then(()=>kick()).catch(()=>{})}
  return{ok:1,cfg:nw}};
@@ -326,7 +332,7 @@ return{ops,start,get:id=>G().o[id]||null,on:()=>configured()&&cfg().m>0,
  /* v609: lo que usa el Mercado KARAVAN (solo lectura de la cadena) */
  chain:{ready:()=>configured()&&CH.ok,configured:()=>configured(),why:()=>why()||(!CH.ok?(CH.err||'sin comprobar'):''),dec:()=>CH.dec==null?0:CH.dec|0,mint:MINT,treasury:TREASURY,cluster:CLUSTER,test:TEST,commit:COMMIT,host,
   rpc:(m,p)=>rpc(m,p),analyzeFor,ata:w=>deriveAta(w,MINT),newRef,probe:()=>probe(),pxFetch:()=>pxFetch(),want:fn=>{WANT=typeof fn==='function'?fn:(()=>false)},claim:fn=>{CLAIM=typeof fn==='function'?fn:(()=>false)},
-  usd:()=>({p:PX.p,t:PX.t,liq:PX.liq,ok:!!PX.p&&now()-PX.t<Math.max(180000,PX_MS*6)})},
+  usd:()=>({p:PX.p,t:PX.t,liq:PX.liq,liqt:PX.liqt,ok:!!PX.p&&now()-PX.t<Math.max(180000,PX_MS*6)})},
  _t:{probe,pxFetch,scan,tick,quotePrice,analyze,candidates,twap,CH:()=>CH,setCH:v=>{CH=v},PX,QU,G,cfg,view,payUrl,handleTx,configured,why,kick,sweep,credit,clean,usedUnits,pickUnits,busy:()=>busy,resetPx:()=>{PX.p=0n;PX.t=0;PX.h=[]}}}}
 module.exports=factory;
 factory.util={b58enc,b58dec,isKey,onCurve,findPda,deriveAta,parseDec,fmtUnits,unitsFor,commas,PS,TOKEN_PROGRAM,ATA_PROGRAM};

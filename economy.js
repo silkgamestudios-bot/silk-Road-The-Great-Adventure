@@ -21,6 +21,13 @@ const xpLvSc=l=>{const nd=Math.round((30+90*l+3*l*l)*(1.3+.05*l)*2);return Math.
 const xpTot=(lv,xp)=>{let t=xp;for(let l=1;l<lv;l++)t+=xpNeed(l);return t};
 const xpInv=t=>{let l=1;while(l<CFG.lvMax&&t>=xpNeed(l)){t-=xpNeed(l);l++}return[l,Math.floor(t)]};
 const rid=n=>crypto.randomBytes(n||8).toString('hex');
+/* ---------- v611: medición del oro validado y requisitos de cuenta (Tablero de medición, Zona GM) ----------
+   SOLO MIDE: no cambia nada de lo que el juego acepta o rechaza. a.mt = {d: día (hora de RD), g: oro nuevo del día, s: segundos de juego del día, lv, p: el día anterior {g,s,lv}}.
+   Cuenta únicamente guardados seguidos (hasta 5 min entre uno y otro): así el oro por hora es el de quien de verdad está jugando. */
+const mtDay=t=>new Date((t||Date.now())-4*36e5).toISOString().slice(0,10);
+function meterGold(a,gain,dt,lv){if(!(dt>=1&&dt<=300))return;const d=mtDay();let m=a.mt;
+ if(!m||typeof m!=='object'||m.d!==d){const y=(m&&m.d&&m.d===mtDay(Date.now()-864e5))?{g:Math.floor(+m.g||0),s:Math.floor(+m.s||0),lv:m.lv|0}:null;m=a.mt={d,g:0,s:0,lv:lv|0,p:y}}
+ m.g=Math.floor(+m.g||0)+Math.max(0,Math.floor(+gain||0));m.s=(+m.s||0)+dt;m.lv=lv|0}
 /* ---------- minerales (se comercian como provisiones) y potenciación ---------- */
 const COOK={carne:'cocida',car2:'coc2',car3:'coc3',car4:'coc4',car5:'coc5',fi1:'fc1',fi2:'fc2',fi3:'fc3',fi4:'fc4'};/* crudo → cocido */
 /* fletchería (v139): lote de 20 flechas = 1 punta de mineral + madera; las básicas ar0 solo se compran con oro (5 c/u) */
@@ -99,6 +106,9 @@ function chSplit(t,x){t=String(t||'');const p=prim(t),A=ECO.acc[p],B=S.ACC[p];
  for(const id in ECO.reg){const r=ECO.reg[id];if(r&&r.o===t)r.o=x}
  B.ch=(Array.isArray(B.ch)?B.ch:[]).concat(x);CHR[x]=p;rebindW(rec,p);
  S.dirty();return{ok:1,x}}
+/* v611: edad de la CUENTA (ms; Infinity si no hay fecha: cuentas muy viejas) y nivel más alto entre sus personajes. Sirven para los requisitos de venta y de envío de gemas. */
+function acctAge(u){const p=prim(u),A=S.ACC&&S.ACC[p],a=ECO.acc[p],t=+((A&&A.ts)||(a&&a.created)||0);return t>0?Math.max(0,Date.now()-t):Infinity}
+function maxLv(u){const p=prim(u);let m=1;for(const c of chSlots(p)){const x=ECO.acc[c];if(x&&!chBlank(x))m=Math.max(m,x.lv|0)}return m}
 function flag(u,why,w){const a=acct(u);{const nk=x=>String(x).replace(/[0-9+]/g,'').slice(0,60),k=nk(why),t=Date.now();if((a.flags||[]).some(f=>f&&t-f[0]<6e5&&nk(f[1])===k))return}a.strikes+=w==null?1:w;a.flags.push([Date.now(),String(why).slice(0,120)]);if(a.flags.length>30)a.flags.shift();S.dirty();
  log('[antitrampas] '+u+' ('+(a.nm||'?')+'): '+why+' · strikes '+a.strikes);
  if(a.strikes>=3&&!a.notified){a.notified=Date.now();S.notify('⚠️ KARAVAN ONLINE · Posible trampa\nJugador: '+(a.nm||u)+'\nMotivo: '+why+'\nStrikes: '+a.strikes)}}
@@ -275,6 +285,7 @@ function audit(u,raw,ack){const a=acct(u),now=Date.now();let v;
  v.ml=0;/* el master lo decide el servidor */
  /* ---- aceptar ---- */
  a.res.gold=v.g;a.res.bk=v.bk;a.res.g=v.i.slice();if(v.fd)a.res.fd=Object.assign({},v.fd);if(v.ec)a.res.ec=Object.assign({},v.ec);a.res.pot=v.p;a.res.pgs=v.pgs;if(v.mpp!=null){a.res.mpot=v.mpp;a.mpok=1}
+ if(!master&&!first){try{meterGold(a,Math.floor(g)-baseG,dt,lv)}catch(e){}}/* v611: contador del Tablero de medición */
  a.lv=lv;a.xp=xp;if(S.refSeen&&lv>=15&&!a.rfd)S.refSeen(u,a);if(typeof v.nm==='string'&&v.nm)a.pn=v.nm.replace(/[^\p{L}\p{N} '_-]/gu,'').slice(0,18);if(Array.isArray(v.sx))a.sx=v.sx.slice();a.ts=now;a.first=0;S.dirty();
  /* lo que sigue sin aplicar (entregas pendientes) se descuenta del esperado para que no se aplique dos veces */
  return{out:JSON.stringify(v),fix:Object.keys(fix).length?(!fixDn&&Object.keys(fix).every(k=>k==='pets')?{pets:fix.pets,pu:1}/* v597: solo SUBEN habilidades de mascota por nivel: no se toca oro/objetos del jugador */:{g:v.g,bk:v.bk,i:v.i,lv:v.lv,xp:v.xp,fd:v.fd,ec:v.ec,sx:v.sx,items:dropped||0,bad,pets:fix.pets,cl:fix.cl,p:fix.pp,mp:fix.pm,bx:fix.bx?v.bx:undefined}):null,acked:acked.map(d=>d.id)}}
@@ -282,4 +293,4 @@ function audit(u,raw,ack){const a=acct(u),now=Date.now();let v;
 try{if(!ECO.fixDup){ECO.fixDup=1;let n=0;const nk=x=>String(x).replace(/[0-9+]/g,'').slice(0,60);for(const id in ECO.acc){const a=ECO.acc[id];if(!a||(a.strikes|0)<8)continue;const d=new Set((a.flags||[]).map(f=>nk(f&&f[1])));a.strikes=Math.min(a.strikes|0,Math.max(1,d.size));if(a.strikes<3)a.notified=0;n++}if(n){S.dirty();log('[antitrampas] migración: '+n+' cuenta(s) con strikes repetidos corregidas')}}}catch(e){log('migración strikes: '+e.message)}
 /* migración única: quita los strikes falsos que el antitrampas daba por cocinar carne/pescado (ya no ocurre) */
 try{if(!ECO.fixCook){ECO.fixCook=1;let n=0;for(const id in ECO.acc){const a=ECO.acc[id];if(!a||!Array.isArray(a.flags)||!a.flags.length)continue;const bad=a.flags.filter(f=>/^provisi.n (cocida|coc\d|fc\d) /.test(String(f&&f[1])));if(!bad.length)continue;a.flags=a.flags.filter(f=>!bad.includes(f));a.strikes=Math.max(0,(a.strikes|0)-bad.length);if(a.strikes<3)a.notified=0;n++}if(n){S.dirty();log('[antitrampas] migración: '+n+' cuenta(s) sin strikes falsos por cocinar')}}}catch(e){log('migración cocinar: '+e.message)}
-return{reg:()=>ECO.reg,UPC,MNK,acct,ent,pushEnt,prim,CH_MAX,chIndex,chSlots,chCur,chList,chNew,chSel,chBlank,chView,chXfer,chSplit,chRoom,onSale,audit,deliver,grantBag,BAGT,BAGN,ENCN,ENCM,ENCL,FGQ,encCost,forgeCost,flushDl,avail,reserved,forceExpired,applyRes,resVal,spendGems,grantGems,glAdd,gTot,claimName,uidByName,flag,cleanItem,cleanPetS,petSkEff,skAutoS,cleanPG,petLock,petCount,PREMP,CFG,xpNeed,rid,EVK,PRK,RM,BX}};
+return{reg:()=>ECO.reg,UPC,MNK,acct,ent,pushEnt,prim,acctAge,maxLv,mtDay,CH_MAX,chIndex,chSlots,chCur,chList,chNew,chSel,chBlank,chView,chXfer,chSplit,chRoom,onSale,audit,deliver,grantBag,BAGT,BAGN,ENCN,ENCM,ENCL,FGQ,encCost,forgeCost,flushDl,avail,reserved,forceExpired,applyRes,resVal,spendGems,grantGems,glAdd,gTot,claimName,uidByName,flag,cleanItem,cleanPetS,petSkEff,skAutoS,cleanPG,petLock,petCount,PREMP,CFG,xpNeed,rid,EVK,PRK,RM,BX}};

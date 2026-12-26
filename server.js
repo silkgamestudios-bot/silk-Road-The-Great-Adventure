@@ -89,17 +89,19 @@ if(process.env.TRIM_ID&&DB.cfg.trim!==process.env.TRIM_ID){try{
 S.onDeliver=u=>{try{if(DB.shops&&DB.shops[u])MK.shopView(u)}catch(e){}};
 AC=require('./accounts')({USR,ACC,SES,sha,log,WA:WA_NUMBER,dirty:()=>{dirty=1},isMaster,prim:u=>E.prim(u),refOk:c=>!!((DB.inf||{})[c]),notify:t=>notifyRL(t),gverify,gcid:()=>GCID});   /* v587: el inicio de sesión con Google y la vinculación viven en accounts.js */
 const TR=require('./terr')(S,E);
-const SD=require('./seda')(S,E);
+const LM=require('./limits')(S,E,{USR});   /* v611: topes diarios por cuenta (gemas con oro, oro en trato directo, envío de gemas) y Tablero de medición. Zona GM › 🪙 Oro › 🧱 Topes y medición */
+const SD=require('./seda')(S,E,{LM});
 const TB=require('./tablon')(S,E,{SO});   /* v398: Tablón de la Ruta (misiones globales «gana el primero») */
 const PY=require('./pay')(S,E,{PAY_ID});
 const KV=require('./karavan-token')(S,E,{PY});   /* v608: pago de gemas con el token KARAVAN (Solana). Apagado de fábrica: se enciende en Zona GM › ◎ Pagos KARAVAN */
-const KM=require('./karavan-market')(S,E,{KV,MK});   /* v609: Mercado KARAVAN jugador↔jugador, de wallet a wallet y sin custodia. Apagado de fábrica: se enciende en Zona GM › ◎ Mercado KARAVAN */
+const KM=require('./karavan-market')(S,E,{KV,MK,LM});   /* v609: Mercado KARAVAN jugador↔jugador, de wallet a wallet y sin custodia. Apagado de fábrica: se enciende en Zona GM › ◎ Mercado KARAVAN */
 const UM=require('./usdtmkt')(S,E,{PY,MK,CM});CM.setPY(PY);   /* v410: Mercado USDT con garantía vía Binance Pay (sin MetaMask) */
 const EMP=require('./empusa')(S,E);   /* v475: botín de Empusa */
 const CL=require('./caleta-srv')(S,E);   /* v596: LA CALETA AHOGADA (pueblo pesquero abandonado, Bodegas de 4 plantas, 500 cofres enterrados y las 6 misiones únicas de Marenka). Todo lo decide el servidor */
 const MJ=require('./minijefes')(S,E);   /* v433: MINI-JEFES (Banshee, Necromancer, Velociraptor): territorios, misiones, ofrendas, cola de arena y botín. Todo lo decide el servidor */
 const PE=require('./pets')(S,E);   /* v428: tienda de mascotas, Templo de habilidades, equipo de mascota y mercado de mascotas en gemas */
 const OPS=Object.assign({},ST.ops,MK.ops,GD.ops,SO.ops,TR.ops,SD.ops,AC.ops,CM.ops,TB.ops,PY.ops,KV.ops,KM.ops,UM.ops,PE.ops,MJ.ops,CL.ops);
+try{LM.install(OPS)}catch(e){log('[topes] no se pudieron instalar: '+((e&&e.stack)||e))}   /* v611 */
 /* Acceso anticipado: solo el master. */
 OPS['adm.lv']=(u,m)=>{if(!isMaster(u))return{e:'operación desconocida'};const n=String(m.who||'').trim().toLowerCase().slice(0,40),lv=Math.floor(+m.lv);if(!n)return{e:'Escribe el nombre del jugador'};if(!(lv>=1&&lv<=E.CFG.lvMax))return{e:'Nivel entre 1 y '+E.CFG.lvMax};
  let id=E.uidByName(n);if(!id)for(const k in (ECO.acc||{})){const q=ECO.acc[k];if(q&&[q.nm,q.pn].some(x=>x&&String(x).toLowerCase()===n)){id=k;break}}
@@ -293,6 +295,7 @@ wss.on('connection',(ws,req)=>{const og=req.headers.origin;if(ORI.length&&og&&!O
      if(MT&&Date.now()<MT.until&&!isMaster(u0)){try{rep({t:'kick',e:MT_KICK});ws.close()}catch(e){}return}for(const c of E.chSlots(u0)){const old=ONL.get(c);if(old&&old!==ws){try{old.send(JSON.stringify({t:'kick',e:'Tu cuenta se abrió en otro dispositivo'}));old.close(4001)}catch(e){}}}
      if(!launched()&&!isMaster(u)&&!isEarly(u)){log('pre-apertura bloqueado: uid='+u+' ids='+earlyIds(u).join(' | '));rep({t:'bad',e:'El reino abre el '+new Date(LAUNCH_AT).toLocaleString('es',{timeZone:'America/Santo_Domingo',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})+' (hora de República Dominicana). Vuelve entonces.',launch:LAUNCH_AT});try{ws.close()}catch(e){}return}
      {const q=qGate(u);if(q){rep({t:'bad',e:'El reino está lleno ('+ONL.size+'/'+MAXP+' jugadores). Eres el #'+q+' en la fila. Espera unos segundos y vuelve a entrar.',full:1,pos:q});try{ws.close()}catch(e){}return}}
+     try{LM.seen(u0,ip)}catch(e){}   /* v611: huella (no la IP) de la conexión, para el cruce de cuentas repetidas del Tablero */
      ws.uid=u;ws.acc=u0;if(extra&&extra.ses)ws.ses=extra.ses;ONL.set(u,ws);try{SO.presence(u,1)}catch(e){}const a=E.acct(u);rep(Object.assign({t:'ok',uid:u,ent:E.ent(u)},E.chList(u),GCID?{gid:GCID}:{},extra||{}));
      if(isMaster(u0)){const o=(DB.cfg||{}).master;if(!o||o.u!==u0){DB.cfg=DB.cfg||{};DB.cfg.master={u:u0,ts:Date.now()};dirty=1;bc('cfg','master',o||null,DB.cfg.master)}}
      setTimeout(()=>E.flushDl(u),400);setTimeout(()=>{try{rep(wsvMsg())}catch(e){}},1200)};

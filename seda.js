@@ -4,7 +4,8 @@
    · Comisión 3% al que publica (maker: se cobra al publicar y NO se devuelve) y 3% al que acepta la oferta (taker).
    · Las ofertas duran 8 días; al vencer o al retirarlas, lo publicado vuelve a su dueño (la comisión de publicar no).
    · v380: las gemas que se compran aquí son gemas normales: valen para TODO (apariencias, VIP, boletos, Bonus, gremios…). */
-module.exports=function(S,E){
+module.exports=function(S,E,X){
+X=X||{};   /* v611: X.LM = limits.js (tope diario de gemas compradas con oro) */
 const DB=S.DB,ops={},err=e=>({e}),now=()=>Date.now(),DAY=864e5,EXP_MS=+process.env.SEDA_EXP_MS||8*DAY,MAXO=20;
 const int=(v,a,b,d)=>{v=Math.floor(+v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
 const SM=()=>(DB.sm=DB.sm||{}),SH=()=>{const e=S.ECO;e.smh=e.smh||[];return e.smh};
@@ -57,6 +58,7 @@ ops['sm.cancel']=(u,m)=>{const id=String(m.id||''),o=SM()[id];if(!o||o.u!==u)ret
 /* ---------- aceptar una oferta (taker) ---------- */
 function buyFrom(u,id,n){const o=SM()[id];if(!o||o.sd!=='s')return err('La oferta ya no existe');if(o.u===u)return err('Es tu propia oferta');const b=E.acct(u);
  n=o.mk==='i'?1:int(n,1,o.q,0);if(!n)return err('Cantidad no disponible (quedan '+o.q+')');const cost=n*o.p,fee=tkF(cost);
+ if(o.mk==='g'&&X.LM){const ge=X.LM.gemErr(u,n);if(ge)return err(ge)}   /* v611: tope diario de gemas compradas con oro, por cuenta */
  if(o.mk==='t'&&o.cur==='m'){if(E.gTot(b)<cost+fee)return err('Te faltan '+(cost+fee-E.gTot(b))+' 💎')}
  else if(E.avail(b,'gold')<cost+fee)return err('Oro insuficiente: te faltan '+(cost+fee-E.avail(b,'gold'))+' 🪙');
  const so=E.acct(o.u);let what='';
@@ -68,22 +70,26 @@ function buyFrom(u,id,n){const o=SM()[id];if(!o||o.sd!=='s')return err('La ofert
   if(o.cur==='m'){E.spendGems(b,cost+fee,false,'Compra de boleto '+o.tk);so.gem.own+=cost;E.glAdd(so,cost,'venta de boleto '+o.tk);E.deliver(o.u,{note:'💰 Vendiste '+what+' a '+(b.nm||'un jugador')+': +'+cost+' 💎'});E.pushEnt(o.u)}
   else{E.deliver(u,{gold:-(cost+fee),note:'🎟️ Compraste '+what+' (−'+(cost+fee)+' 🪙, incluye 3% de comisión)'});E.deliver(o.u,{gold:cost,note:'💰 Vendiste '+what+' a '+(b.nm||'un jugador')+': +'+cost+' 🪙'})}
   const t=tkOf(b);t[o.tk]=(t[o.tk]|0)+n;E.pushEnt(u);if(o.cur==='m')S.push&&0}
- hist({ts:now(),mk:o.mk,s:o.u,b:u,n,p:o.p,cur:o.cur||'g',w:what,sn:so.nm||'',bn:b.nm||''});S.dirty();S.log('[mercado] '+(b.nm||u)+' compró '+what+' a '+(so.nm||o.u)+' por '+cost);return{ok:1,paid:cost+fee,ent:E.ent(u)}}
+ hist({ts:now(),mk:o.mk,s:o.u,b:u,n,p:o.p,cur:o.cur||'g',w:what,sn:so.nm||'',bn:b.nm||''});if(o.mk==='g'&&X.LM)try{X.LM.gemBought(u,n)}catch(e){}S.dirty();S.log('[mercado] '+(b.nm||u)+' compró '+what+' a '+(so.nm||o.u)+' por '+cost);return{ok:1,paid:cost+fee,ent:E.ent(u)}}
 ops['sm.buy']=(u,m)=>buyFrom(u,String(m.id||''),m.n);
 function sellInto(u,id,n,raw){const o=SM()[id];if(!o||o.sd!=='b')return err('La orden ya no existe');if(o.u===u)return err('Es tu propia orden');const a=E.acct(u),bo=E.acct(o.u);
  if(o.mk==='i'){const c=claimItem(u,raw);if(c.e)return c;const it=c.it;if(it.sl!==o.sl||it.n!==o.n)return err('Ese no es el objeto que piden');if(it.r<o.rmin)return err('Piden rareza mínima '+o.rmin);
   const cost=o.p,fee=tkF(cost);o.q-=1;if(o.q<=0)delete SM()[id];holdReg(it.id,o.u,0);E.deliver(o.u,{item:it,note:'🛒 Se cumplió tu orden: recibiste '+it.n});E.deliver(u,{gold:cost-fee,note:'💰 Vendiste '+it.n+' a '+(bo.nm||'un jugador')+': +'+(cost-fee)+' 🪙 (−3% de comisión)'});
   hist({ts:now(),mk:'i',s:u,b:o.u,n:1,p:cost,cur:'g',w:it.n,sn:a.nm||'',bn:bo.nm||''});S.dirty();return{ok:1,got:cost-fee,ent:E.ent(u)}}
  if(o.mk==='g'){n=int(n,1,o.q,0);if(!n)return err('Cantidad no disponible (piden '+o.q+')');if(E.gTot(a)<n)return err('No tienes tantas gemas');const cost=n*o.p,fee=tkF(cost);
+  if(X.LM){const ge=X.LM.gemErr(o.u,n,1);if(ge)return Object.assign(err(ge),{cap:1})}   /* v611: quien recibe las gemas es el que publicó la orden: cuenta contra SU tope diario (cap:1 = sm.take salta esta orden y sigue con las demás) */
   if(!E.spendGems(a,n,false,'Vendidas en el Mercado de Gemas'))return err('Saldo insuficiente');o.q-=n;if(o.q<=0)delete SM()[id];
   bo.gem.own+=n;E.glAdd(bo,n,'Mercado de Gemas a '+o.p+' 🪙');E.pushEnt(o.u);E.deliver(o.u,{note:'💎 Se cumplió tu orden: recibiste '+n+' gemas'});E.deliver(u,{gold:cost-fee,note:'💰 Vendiste '+n+' gemas a '+(bo.nm||'un jugador')+': +'+(cost-fee)+' 🪙 (−3% de comisión)'});
-  hist({ts:now(),mk:'g',s:u,b:o.u,n,p:o.p,cur:'g',w:n+' gemas',sn:a.nm||'',bn:bo.nm||''});S.dirty();E.pushEnt(u);return{ok:1,got:cost-fee,ent:E.ent(u)}}
+  hist({ts:now(),mk:'g',s:u,b:o.u,n,p:o.p,cur:'g',w:n+' gemas',sn:a.nm||'',bn:bo.nm||''});if(X.LM)try{X.LM.gemBought(o.u,n)}catch(e){}S.dirty();E.pushEnt(u);return{ok:1,got:cost-fee,ent:E.ent(u)}}
  return err('Esa orden no se puede llenar')}
 ops['sm.sell']=(u,m)=>sellInto(u,String(m.id||''),m.n,m.item);
 /* llenar un nivel de precio de gemas (varias ofertas al mismo precio, la más antigua primero) */
 ops['sm.take']=(u,m)=>{const take=m.take==='s'?'s':'b',p=int(m.p,1,1e9,0);let n=int(m.n,1,1e6,0);if(!p||!n)return err('Datos inválidos');
  const L=Object.entries(SM()).filter(([id,o])=>o.mk==='g'&&o.sd===take&&o.p===p&&o.u!==u).sort((x,y)=>x[1].ts-y[1].ts);const tot=L.reduce((s,[,o])=>s+o.q,0);if(!L.length)return err('Esa oferta ya no existe');if(n>tot)return err('Solo quedan '+tot+' a ese precio');
- let done=0,last=null;for(const [id,o] of L){if(n<=0)break;const k=Math.min(n,o.q),r=take==='s'?buyFrom(u,id,k):sellInto(u,id,k);if(r.e){if(!done)return r;break}n-=k;done+=k;last=r}
+ let done=0,last=null,skip=null;for(const [id,o] of L){if(n<=0)break;let k=Math.min(n,o.q);
+  if(X.LM){const rm=X.LM.room(take==='s'?u:o.u);if(rm>0&&rm<k)k=Math.floor(rm)}   /* v611: se llena hasta el cupo diario que le queda a quien recibe las gemas */
+  const r=take==='s'?buyFrom(u,id,k):sellInto(u,id,k);if(r.e){if(r.cap){skip=skip||r;continue}if(!done)return r;break}n-=k;done+=k;last=r}   /* una orden cuyo dueño llegó a su tope diario se salta, no frena a las demás */
+ if(!done&&skip)return skip;
  return Object.assign({},last||{},{ok:1,n:done,ent:E.ent(u)})};
 /* ---------- listados ---------- */
 function brief(o,u){return{id:o.id,nm:o.nm,p:o.p,q:o.q|0,mine:o.u===u?1:0,exp:o.exp,ts:o.ts|0}}
@@ -94,6 +100,7 @@ const part=(w,f,d)=>{try{return f()}catch(e){const t=now();if(t-LERR>6e4){LERR=t
 const okH=h=>h&&typeof h==='object';
 ops['sm.list']=(u,m)=>{const t0=now(),mk=['i','g','t'].includes(m&&m.mk)?m.mk:'i',M=part('ofertas',()=>Object.entries(SM()).filter(([id,o])=>o&&typeof o==='object').map(([id,o])=>Object.assign({id},o)),[]),
   out={ok:1,mk,pub:part('permiso',()=>canPub(u)?1:0,0),mine:part('mis ofertas',()=>M.filter(o=>o.u===u).map(o=>Object.assign(brief(o,u),{mk:o.mk,sd:o.sd,cur:o.cur||'g',tk:o.tk||'',n:o.it?o.it.n:(o.n||''),it:o.it||undefined,rmin:o.rmin|0,left:sl(o.exp)})).sort((a,b)=>a.exp-b.exp),[])};
+ if(mk==='g'&&X.LM)out.cap=part('cupo',()=>X.LM.capInfo(u),null);   /* v611: el cliente muestra el tope diario de gemas compradas con oro */
  out.hist=part('historial',()=>SH().filter(h=>okH(h)&&(h.s===u||h.b===u)).slice(-40).reverse().map(h=>({ts:h.ts,mk:h.mk,w:h.w,n:h.n,p:h.p,cur:h.cur,dir:h.s===u?'v':'c',who:h.s===u?h.bn:h.sn})),[]);
  if(mk==='i'){out.cat=part('catálogo',()=>{const cat={};for(const o of M)if(o.mk==='i'&&o.ck){const c=cat[o.ck]=cat[o.ck]||[0,0,0];if(o.sd==='s'){c[0]++;c[2]=c[2]?Math.min(c[2],o.p):o.p}else c[1]++}return cat},{});
   const k=String((m&&m.ck)||'');if(k)part('detalle del objeto',()=>{out.sells=M.filter(o=>o.mk==='i'&&o.sd==='s'&&o.ck===k).sort((a,b)=>a.p-b.p||a.ts-b.ts).slice(0,60).map(o=>Object.assign(brief(o,u),{it:o.it}));

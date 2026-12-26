@@ -2,7 +2,7 @@
 
 Este archivo reúne las guías que antes eran archivos sueltos (PAGOS_AUTOMATICOS_BINANCE.md, USDT_MARKET_RULES.md, BNB_PAYMENTS_SETUP.md y WHATSAPP_SETUP.md) para respetar el tope de 99 archivos de la subida a GitHub. El contenido es el mismo.
 
-**Índice:** 1 · Cobro automático de gemas (Binance Pay) · 1b · Pagos con BTC (v590) · 1c · Pagos con KARAVAN (v608) · 1d · Mercado KARAVAN entre jugadores con comisión y QR (v610) · 1e · Topes, requisitos y tablero de la economía (v611) · 2 · Mercado USDT con garantía · 3 · Preparación de pagos BNB · 4 · WhatsApp para recuperar cuentas · 5 · Si el juego va lento o el Mercado dice «No se pudo cargar» (v591) (al final).
+**Índice:** 1 · Cobro automático de gemas (Binance Pay) · 1b · Pagos con BTC (v590) · 1c · Pagos con KARAVAN (v608) · 1d · Mercado KARAVAN entre jugadores con comisión y QR (v610) · 1e · Topes, requisitos y tablero de la economía (v611) · 1f · Oro en el Mercado KARAVAN, compra por partes, wiki al día y portada del token (v612) · 2 · Mercado USDT con garantía · 3 · Preparación de pagos BNB · 4 · WhatsApp para recuperar cuentas · 5 · Si el juego va lento o el Mercado dice «No se pudo cargar» (v591) (al final).
 
 ---
 
@@ -198,6 +198,38 @@ Además: **una wallet de cobro = una cuenta** (la wallet que una cuenta deja que
 **El seguro del pool de un solo lado.** Si tu pool nace con solo KARAVAN (los jugadores ponen el SOL/USDC), DexScreener muestra «liquidez» por el valor de tus propios KARAVAN y eso **no es dinero**. Desde la v611 el juego mide el **dinero real** (el lado SOL/USDC) y solo cobra si supera el mínimo del panel (**Pagos KARAVAN › Dinero real mínimo en el pool**, 1,000 USD de fábrica). Mientras el pool no tenga ese dinero, el pago con KARAVAN dice «todavía es muy baja» y **no cobra**: es lo que se quiere. Pon también `KVT_POOL` (tabla de 1c) para que solo cuente tu pool. Si DexScreener no mostrara el lado SOL/USDC de tu pool, el panel te lo dirá («todavía no tiene dinero real»): en ese caso, y solo mientras lo resuelves, puedes poner el mínimo en 0 (usa el total de DexScreener: **menos seguro**).
 
 **Qué NO hace.** No cambia el techo del antitrampas (primero se mide el oro honesto), no toca precios ni comisiones, no hace baneos automáticos y no es asesoría financiera ni legal.
+
+---
+
+## 1f · Oro en el Mercado KARAVAN, compra por partes, wiki al día y portada del token (v612)
+
+**Qué es.** Tres cosas nuevas en el Mercado KARAVAN (sigue **apagado de fábrica**; se enciende igual que antes, en **Zona GM › Gemas › ◎ Mercado KARAVAN**) y la portada del token. Manual Deploy: **SÍ** (`server.js`, `karavan-market.js`, `limits.js`); el relay **NO**.
+
+**1. Vender ORO por KARAVAN.** El jugador elige «🪙 Oro» en Vender, escribe cuánto oro y el precio **total** del lote en KARAVAN. Al publicar, el oro **sale de su cuenta y queda en garantía en el servidor** (es una entrega negativa que reserva el saldo: no se puede gastar dos veces ni aunque cierre el juego). Si retira el anuncio, el oro vuelve; si alguien compra, el oro llega al comprador cuando el servidor ve el pago en la cadena. Mismos requisitos del vendedor que para cualquier otra cosa (👑 Plan Jugador, Nivel 6, 3 días, una wallet por cuenta) y la **misma comisión** (3 % en KARAVAN, a la tesorería).
+
+**2. Comprar por PARTES (oro, gemas y boletos).** El vendedor publica el precio de **todo el lote** y cada comprador se lleva la cantidad que quiera (ejemplo: lote de 20.000 🪙 a 10 KARAVAN; quien lleva 5.000 paga 2,5 KARAVAN y el anuncio queda con 15.000 por 7,5). Reglas:
+
+| Regla | De fábrica | Dónde se cambia |
+|---|---|---|
+| Compra mínima por partes (% del lote **original**) | 10 % (de 1 a 100; con **100** todos los lotes se venden enteros) | ◎ Mercado KARAVAN › «Compra por partes» |
+| Oro que una cuenta puede **poner en venta** por día | 1.000.000 🪙 (ventana de 24 h; **0 = sin tope**; cuenta lo publicado aunque lo retire) | ◎ Mercado KARAVAN › «Oro que una cuenta puede poner en venta» |
+| Lote mínimo / máximo de oro | 1.000 / 1.000.000.000.000 🪙 | fijo en el código |
+| Reserva al comprar | 15 min, **solo de la porción** que se paga; el resto sigue a la venta | ◎ Mercado KARAVAN (tiempo de reserva) |
+
+- **Sin migajas:** después de una compra, o no queda nada o queda al menos el mínimo (en un lote de 20.000 con mínimo 2.000 no se puede comprar 19.000).
+- **Precio de una parte** = precio del lote × unidades ÷ unidades del lote original, **redondeado hacia arriba** al decimal más pequeño del token; el lote entero cuesta exactamente lo publicado. La comisión se redondea hacia abajo, y se cobra **por parte** en el mismo pago doble (vendedor + tesorería).
+- **El vendedor no puede retirar** el anuncio mientras haya unidades pagándose; cuando nadie paga, retira «lo que queda» y vuelve a su cuenta.
+- Un comprador solo puede tener **una orden activa** a la vez (igual que antes). Un pago tardío se entrega solo si todavía quedan unidades libres; si no, pasa a **revisión del GM**.
+- El vendedor puede desmarcar «Permitir comprar por partes» para vender todo junto.
+- **Cómo medirlo antes de subir el tope:** 🧱 Topes y medición muestra «🪙 oro puesto en venta en KARAVAN» (hoy) y el oro vendido en 7 días.
+
+**3. La wiki, SIEMPRE al día (somos transparentes).** Regla de la casa desde la v612: **todo cambio de economía o de token trae su actualización de wiki y una prueba automática** que compara los números de la wiki con los del código (`wiki_check612.py`; si un valor de fábrica cambia en el código y la wiki no, la prueba falla). Además, la página **Mercado entre jugadores y VIP** trae el bloque **«Las reglas en vigor hoy»**: lee en vivo `GET /kvm-rules` (público, solo lectura, sin datos de nadie) y muestra cada regla **de fábrica vs. en vigor** (✏️ cambió). Cuando cambies una regla en la Zona GM, la wiki lo muestra sola. Lo que **no** se actualiza solo es el **texto** de la wiki (que habla de los valores de fábrica): si cambias algo de forma permanente, avísame y lo ajusto con su prueba.
+
+**4. Portada.** `index.html` estrena el token (**kv-token.webp** y **kv-token-sm.webp**, archivos nuevos en la raíz) con brillo, el aviso «**Próximamente** · una economía segura y anti-fraudes» y la sección **Token** con enlaces a la wiki. Cuando el token exista: en `index.html` busca «Próximamente» y «KARAVAN todavía no está a la venta» y pon la **dirección oficial** (y que la wiki y la portada digan la misma). También se arregló el botón «Jugar» del menú, que se partía en 2 líneas en pantallas de 360 px (`kv.css`).
+
+**Arreglo interno.** Las entregas de oro del cliente usaban un redondeo de 32 bits: un lote de más de 2.147 millones de oro se habría desbordado. Ya no.
+
+**Qué NO hace.** No cambia precios, no activa el token (la creación sigue **en pausa** hasta que tú digas «sigamos con el token») y no es asesoría financiera ni legal: para vender oro o KARAVAN por dinero real conviene que revises con un abogado o contador las reglas de tu país (impuestos y términos de las tiendas de apps).
 
 ---
 

@@ -1,5 +1,5 @@
 'use strict';
-/* Karavan Online · MERCADO KARAVAN (jugador ↔ jugador, de WALLET A WALLET, SIN custodia) · v610 (v611: requisitos y topes para vender)
+/* Karavan Online · MERCADO KARAVAN (jugador ↔ jugador, de WALLET A WALLET, SIN custodia) · v610 (v611: requisitos y topes para vender · v612: oro y compra por partes)
    El comprador paga con KARAVAN DIRECTO a la wallet del vendedor. El juego NO recibe, NO guarda y NO mueve dinero: no tiene llaves,
    no firma y no acuña. Solo hace dos cosas: (1) retiene el ARTÍCULO del juego en garantía mientras alguien lo está pagando y
    (2) LEE la cadena de Solana; cuando ve el pago real (finalizado) en la wallet del vendedor, entrega el artículo al comprador, una sola vez.
@@ -25,7 +25,15 @@
    v611 · PARA VENDER (comprar solo pide el 👑 Plan Jugador): cuenta con el nivel mínimo (por defecto 6) y la antigüedad mínima (3 días), Plan Jugador activo y,
    si el GM lo pide, cuenta ligada a Google. UNA wallet de cobro = UNA cuenta (una wallet que dejó una cuenta no la puede usar otra durante 30 días).
    TOPES DIARIOS por cuenta (ventana móvil de 24 h; 0 = sin tope): artículos publicados (5; 2 durante los primeros 30 días de la cuenta) y KARAVAN publicados
-   (sin tope hasta que el GM lo fije al lanzar el token). Master y probadores (en modo «solo master y probadores») quedan fuera para poder probar. */
+   (sin tope hasta que el GM lo fije al lanzar el token). Master y probadores (en modo «solo master y probadores») quedan fuera para poder probar.
+   v612 · ORO y COMPRA POR PARTES. El oro del juego también se vende por KARAVAN: queda en garantía en el servidor (sale de tu oro al publicar y vuelve si retiras
+   el anuncio) y llega al comprador cuando el servidor ve el pago en la cadena. Gemas, boletos y oro se pueden comprar POR PORCIONES: el vendedor lo permite al
+   publicar (activado por defecto) y el comprador elige cuántas unidades quiere. Reglas: la compra mínima es el «mp» % del lote original (10 % de fábrica; 100 =
+   solo el lote entero) y lo que queda después de una compra debe ser 0 o al menos ese mínimo (nunca quedan migajas); comprar TODO lo que queda libre siempre se
+   puede. El precio de n unidades sale del precio del lote ORIGINAL: piso(…) hacia arriba al grano más pequeño de KARAVAN (ceil(precio × n / unidades)), así que
+   la suma de las porciones nunca baja del precio del lote y solo lo pasa por el redondeo (menos de una millonésima de KARAVAN por porción). Varias personas pueden
+   tener cada una su porción en pago a la vez: las unidades que esperan pago (o están en el margen de pagos en camino) NO se pueden vender a otro. Cada porción es
+   su propia orden con su propia comisión (3 %). Tope diario por cuenta de oro puesto en venta (dgold; 1,000,000 de fábrica; 0 = sin tope). */
 const crypto=require('crypto');
 const U=require('./karavan-token').util;
 const TXQ=require('./karavan-txreq');
@@ -35,15 +43,18 @@ X=X||{};
 const {KV,MK}=X,LM=X.LM||null,C=KV.chain,DB=S.DB,log=S.log,now=()=>Date.now(),err=e=>({e});
 const SCAN_MS=Math.max(1500,+process.env.KVT_SCAN_MS||6000),IDLE_MS=120000;
 const DUP=10*60000,LATE=30*60000,KEEP=7*864e5,MAXLIVE=200,MAXREV=300,MAXSALES=400,MINU_T=30*60000;
-const KINDS=['it','pet','tk','gem'],MAXTP=10;   /* MAXTP: probadores que ven el mercado en modo «solo master» */
+const KINDS=['it','pet','tk','gem','gold'],FUNG=['tk','gem','gold'],MAXTP=10;   /* MAXTP: probadores que ven el mercado en modo «solo master» · FUNG: se pueden comprar por porciones */
+const MINGOLD=1000,MAXGOLD=1e12;   /* v612: el oro se publica desde 1,000 (hasta un billón) */
 const SYS='11111111111111111111111111111111';
 const NOWALLET=new Set([SYS,U.TOKEN_PROGRAM,U.ATA_PROGRAM,'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb','ComputeBudget111111111111111111111111111111','So11111111111111111111111111111111111111112','Stake11111111111111111111111111111111111111','Vote111111111111111111111111111111111111111','BPFLoaderUpgradeab1e11111111111111111111111','MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr','SysvarRent111111111111111111111111111111111','SysvarC1ock11111111111111111111111111111111']);
 const PAYP='/kvm-pay/',MAXRQ=12,RLN=40,BHMS=()=>(process.env.KVM_BH_MS!=null&&process.env.KVM_BH_MS!==''&&+process.env.KVM_BH_MS>=0)?+process.env.KVM_BH_MS:8000;   /* KVM_BH_MS: solo para pruebas */
 const MAXTOK=10n**12n;                      /* precio máximo: un billón de KARAVAN (el suministro del token es mucho mayor que eso) */
 const D=()=>{const d=DB.kvm=DB.kvm||{};d.l=d.l||{};d.o=d.o||{};d.s=d.s||{};d.w=d.w||{};d.tx=d.tx||{};d.bx=d.bx||{};d.wh=d.wh||{};d.rv=Array.isArray(d.rv)?d.rv:[];return d};
-function cfg(){const o=(DB.cfg&&DB.cfg.kvm)||{},n=(v,d,lo,hi)=>{v=(v==null||v==='')?NaN:+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):d};
- return{m:n(o.m,0,0,2),ttl:n(o.ttl,15,5,60),gr:n(o.gr,5,0,30),wcd:n(o.wcd,24,0,168),vip:n(o.vip,1,0,1),maxl:n(o.maxl,15,1,50),fee:n(o.fee,300,0,1000),
-  lv:n(o.lv,6,1,1200),age:n(o.age,3,0,365),gg:n(o.gg,0,0,1),dmax:n(o.dmax,5,0,1000),dnew:n(o.dnew,2,0,1000),dold:n(o.dold,30,0,365),dtok:n(o.dtok,0,0,1e12),tp:(Array.isArray(o.tp)?o.tp:[]).map(x=>String(x).slice(0,60)).filter(Boolean).slice(0,MAXTP)}}
+const DEFS={m:0,ttl:15,gr:5,wcd:24,vip:1,maxl:15,fee:300,lv:6,age:3,gg:0,dmax:5,dnew:2,dold:30,dtok:0,mp:10,dgold:1000000};   /* v612: valores de FÁBRICA (fee en centésimas de %: 300 = 3 %) */
+function cfg(){const o=(DB.cfg&&DB.cfg.kvm)||{},F=DEFS,n=(v,d,lo,hi)=>{v=(v==null||v==='')?NaN:+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):d};
+ return{m:n(o.m,F.m,0,2),ttl:n(o.ttl,F.ttl,5,60),gr:n(o.gr,F.gr,0,30),wcd:n(o.wcd,F.wcd,0,168),vip:n(o.vip,F.vip,0,1),maxl:n(o.maxl,F.maxl,1,50),fee:n(o.fee,F.fee,0,1000),
+  lv:n(o.lv,F.lv,1,1200),age:n(o.age,F.age,0,365),gg:n(o.gg,F.gg,0,1),dmax:n(o.dmax,F.dmax,0,1000),dnew:n(o.dnew,F.dnew,0,1000),dold:n(o.dold,F.dold,0,365),dtok:n(o.dtok,F.dtok,0,1e12),
+  mp:n(o.mp,F.mp,1,100),dgold:n(o.dgold,F.dgold,0,1e12),tp:(Array.isArray(o.tp)?o.tp:[]).map(x=>String(x).slice(0,60)).filter(Boolean).slice(0,MAXTP)}}
 const visible=u=>{const c=cfg();return c.m===2||(c.m===1&&(!!S.isMaster(u)||c.tp.includes(prim(u))))};
 const prim=u=>{try{return E.prim(u)}catch(e){return u}};
 function uidByNm(raw){const n=String(raw||'').trim().toLowerCase().slice(0,40);if(!n)return '';let id='';try{id=E.uidByName(n)||''}catch(e){}
@@ -76,17 +87,19 @@ function sellBase(u){const c=cfg();if(exempt(u))return '';
  const ag=E.acctAge(u);if(ag<c.age*DAYMS){const f=Math.max(1,Math.ceil((c.age*DAYMS-ag)/DAYMS));return 'Tu cuenta necesita al menos '+c.age+' día'+(c.age===1?'':'s')+' de antigüedad para vender: te '+(f===1?'falta 1 día':'faltan '+f+' días')}
  if(c.gg){const A=S.ACC&&S.ACC[prim(u)];if(!(A&&A.gs))return 'Para vender en el Mercado KARAVAN tu cuenta debe estar ligada a Google (vincúlala en tu cuenta)'}
  return ''}
-function sellCap(u,pu){const c=cfg();if(!LM||exempt(u))return '';
+function sellCap(u,pu,k,q){const c=cfg();if(!LM||exempt(u))return '';
  const cp=capNow(u,c);
  if(cp>0){const n=Math.round(LM.used(u,'kvn'));if(n>=cp){LM.ctr('bks');return 'Tope diario: tu cuenta puede publicar '+cp+' artículo'+(cp===1?'':'s')+' cada 24 h'+(isYoung(u,c)?' (durante los primeros '+c.dold+' días de la cuenta el tope es menor)':'')+'. Hoy ya publicaste '+n+'. Podrás publicar otro en '+LM.waitTxt(LM.wait(u,'kvn'))+'.'}}
  if(c.dtok>0){const t=LM.used(u,'kvt'),pr=Number(U.fmtUnits(pu,C.dec()));if(t+pr>c.dtok+1e-9){LM.ctr('bks');const left=Math.max(0,c.dtok-t);
   return 'Tope diario en KARAVAN: tu cuenta puede publicar hasta '+fmtN(c.dtok)+' KARAVAN cada 24 h (ya publicaste '+fmtN(t)+'). '+(left>0?'Hoy puedes publicar hasta '+fmtN(left)+' KARAVAN más, o esperar '+LM.waitTxt(LM.wait(u,'kvt'))+'.':'Podrás publicar de nuevo en '+LM.waitTxt(LM.wait(u,'kvt'))+'.')}}
+ if(k==='gold'&&c.dgold>0){const t=LM.used(u,'kvg'),qq=int(q);if(t+qq>c.dgold){LM.ctr('bks');const left=Math.max(0,c.dgold-t);
+  return 'Tope diario de oro: tu cuenta puede poner en venta hasta '+fmtN(c.dgold)+' 🪙 de oro cada 24 h (ya publicaste '+fmtN(t)+'). '+(left>0?'Hoy puedes publicar hasta '+fmtN(left)+' 🪙 más, o esperar '+LM.waitTxt(LM.wait(u,'kvg'))+'.':'Podrás publicar de nuevo en '+LM.waitTxt(LM.wait(u,'kvg'))+'.')+' Retirar un anuncio no devuelve el cupo.'}}
  return ''}
 /* una wallet de cobro = una cuenta: la usa otra cuenta ahora, o la dejó hace menos de 30 días */
 function walletOwner(a,p){const d=D();for(const q in d.w){if(q!==p&&d.w[q]&&d.w[q].a===a)return q}
  const h=d.wh[a];if(h&&h.p&&h.p!==p&&now()-h.t<WHOLD)return h.p;return ''}
 function sellInfo(u){const c=cfg(),why=sellBase(u),ag=E.acctAge(u);
- return{ok:why?0:1,why,lv:c.lv,age:c.age,gg:c.gg,cap:capNow(u,c),young:isYoung(u,c)?1:0,old:c.dold,dtok:c.dtok,used:LM?Math.round(LM.used(u,'kvn')):0,usedT:LM?Math.round(LM.used(u,'kvt')):0,myLv:E.maxLv(u),myAge:isFinite(ag)?Math.floor(ag/DAYMS):9999,ex:exempt(u)?1:0}}
+ return{ok:why?0:1,why,lv:c.lv,age:c.age,gg:c.gg,cap:capNow(u,c),young:isYoung(u,c)?1:0,old:c.dold,dtok:c.dtok,used:LM?Math.round(LM.used(u,'kvn')):0,usedT:LM?Math.round(LM.used(u,'kvt')):0,myLv:E.maxLv(u),myAge:isFinite(ag)?Math.floor(ag/DAYMS):9999,ex:exempt(u)?1:0,dg:c.dgold,usedG:LM?Math.round(LM.used(u,'kvg')):0}}
 function gate(u,write){
  if(!visible(u))return err('El Mercado KARAVAN aún no está disponible');
  if(!C.ready())return err('El Mercado KARAVAN no está listo ahora mismo: intenta de nuevo en unos minutos');
@@ -94,7 +107,21 @@ function gate(u,write){
  return null}
 function inbox(u,m,k){const b=D().bx,p=prim(u);const l=b[p]=b[p]||[];l.unshift({t:now(),m:String(m).slice(0,260),k:k||''});if(l.length>80)l.length=80;S.dirty();
  try{S.push(u,{t:'note',m:String(m).slice(0,200)})}catch(e){}}
-function desc(L){if(L.k==='gem')return (L.q|0)+' 💎 gemas';if(L.it)return L.it.n||'Objeto';if(L.pet)return '🐾 '+(L.pet.n||L.pet.nm||'Mascota');if(L.tk)return '🎫 '+(L.q|0)+'× boleto '+L.tk;return 'Artículo'}
+/* ---------- v612: oro y COMPRA POR PARTES ---------- */
+const int=x=>Math.floor(+x)||0;                                                  /* ojo: el oro llega a billones, no usar «|0» */
+const isF=k=>FUNG.includes(k);                                                    /* gemas, boletos y oro se pueden comprar por porciones */
+const isPart=L=>!!(L&&L.pt===1&&isF(L.k));                                        /* anuncio que acepta porciones (lo permitió el vendedor al publicar) */
+const qOf=L=>isF(L.k)?int(L.q):1;                                                 /* unidades que quedan en el anuncio (objetos y mascotas: 1) */
+const q0Of=L=>int(L.q0)||qOf(L);
+const portionPrice=(L,n)=>{const tot=BigInt(L.pu),q0=BigInt(q0Of(L)),k=BigInt(int(n));return k>=q0?tot:(tot*k+q0-1n)/q0};   /* n unidades: precio del lote ORIGINAL × n / unidades, redondeado hacia ARRIBA */
+const minUnits=L=>{const q0=BigInt(q0Of(L));return Math.max(1,Number((q0*BigInt(cfg().mp)+99n)/100n))};                       /* compra mínima: mp % del lote original (hacia arriba) */
+const holds=(o,t)=>o.st==='p'?t<o.x:(o.st==='exp'&&t<o.x+GRMS());                  /* una orden retiene sus unidades mientras espera el pago (+ el margen de pagos en camino) */
+function heldBy(t){const m={},d=D();for(const id in d.o){const o=d.o[id];if(o.pa&&o.st!=='paid'&&holds(o,t))m[o.lid]=(m[o.lid]||0)+int(o.n)}return m}
+function heldOf(L,t,exc){let n=0;const d=D();for(const id in d.o){const o=d.o[id];if(o.pa&&o.st!=='paid'&&o.lid===L.id&&o.id!==exc&&holds(o,t))n+=int(o.n)}return n}
+const freeOf=(L,t,exc)=>Math.max(0,qOf(L)-heldOf(L,t,exc));                       /* unidades libres (sin contar las de la orden «exc») */
+const nOk=(n,fr,mn)=>n>=1&&n<=fr&&(n===fr||(n>=mn&&fr-n>=mn));                    /* comprar TODO lo libre siempre se puede; si no, la compra y el resto deben ser ≥ mínimo */
+const canDel=(o,L)=>!!(o&&L&&o.st!=='paid'&&(o.pa?freeOf(L,now(),o.id)>=int(o.n):((L.st==='r'&&L.oid===o.id)||(L.st==='o'&&!L.oid))));
+function desc(L,n){const q=n==null?qOf(L):int(n);if(L.k==='gem')return q+' 💎 gemas';if(L.k==='gold')return fmtN(q)+' 🪙 de oro';if(L.it)return L.it.n||'Objeto';if(L.pet)return '🐾 '+(L.pet.n||L.pet.nm||'Mascota');if(L.tk)return '🎫 '+q+'× boleto '+L.tk;return 'Artículo'}
 
 /* ---------- precio ---------- */
 function parsePrice(str,dec){
@@ -117,12 +144,15 @@ async function checkWallet(a){
 function myWallet(u){const w=D().w[prim(u)];if(!w||!w.a)return null;const t=now();return{a:w.a,s:short(w.a),ok:w.ok||0,wait:Math.max(0,(w.ok||0)-t),ex:ex('account',w.a)}}
 
 /* ---------- vistas ---------- */
-function view(L,u){const mine=prim(L.u)===prim(u),dec=C.dec(),fb=cfg().fee,sp=split(L.pu,fb);
- return{id:L.id,k:L.k,d:desc(L),pu:L.pu,puF:U.commas(U.fmtUnits(L.pu,dec)),fb,fp:pctTxt(fb),feF:sp.fee>0n?fmtU(sp.fee,dec):'',rcF:fmtU(sp.sel,dec),usd:usdOf(L.pu,dec),sn:L.nm,mine:mine?1:0,st:L.st,ts:L.ts,it:L.it||null,pet:L.pet||null,tk:L.tk||'',q:L.q|0,ws:short(L.w),buy:L.b&&prim(L.b)===prim(u)?1:0}}
+function view(L,u,cx){cx=cx||{};const mine=prim(L.u)===prim(u),dec=C.dec(),fb=cfg().fee,part=isPart(L),q=qOf(L),cur=part?portionPrice(L,q):BigInt(L.pu),sp=split(cur,fb);
+ const hd=part?int((cx.hm||heldBy(now()))[L.id]):0,fr=part?Math.max(0,q-hd):(L.st==='o'?q:0),me=cx.me===undefined?mineActive(u):cx.me;
+ /* pu/puF/usd = precio de lo que queda del anuncio; p0 y q0 = precio y unidades del lote ORIGINAL (con ellos el cliente calcula el precio de cada porción igual que el servidor) */
+ return{id:L.id,k:L.k,d:desc(L),pu:cur.toString(),puF:U.commas(U.fmtUnits(cur,dec)),fb,fp:pctTxt(fb),feF:sp.fee>0n?fmtU(sp.fee,dec):'',rcF:fmtU(sp.sel,dec),usd:usdOf(cur,dec),sn:L.nm,mine:mine?1:0,st:part?(fr>0?'o':'r'):L.st,ts:L.ts,it:L.it||null,pet:L.pet||null,tk:L.tk||'',q:isF(L.k)?q:0,ws:short(L.w),
+  buy:part?(me&&me.lid===L.id?1:0):(L.b&&prim(L.b)===prim(u)?1:0),pt:part?1:0,q0:part?q0Of(L):q,p0:String(L.pu),fr,hd,mn:part?minUnits(L):0}}
 function payUrl(o,full){if(o.tk){const b=pubBase();return b?'solana:'+b+PAYP+o.tk:''}   /* con comisión: «solicitud de transacción» (el servidor arma el pago doble) */
  const amt=U.fmtUnits(o.a,o.dec);return 'solana:'+o.dest+'?amount='+encodeURIComponent(amt)+'&spl-token='+C.mint+'&reference='+o.ref+'&label='+encodeURIComponent(full?'Karavan Online':'Karavan')+(full?'&message='+encodeURIComponent(String(o.d||'').replace(/[^\p{L}\p{N} ·.\-+]/gu,'').slice(0,40)):'')}
 function oview(o){const t=now(),live=o.st==='p'&&t<o.x,st=o.st==='paid'?'paid':o.st==='x'?'x':(live?'p':'exp'),amt=U.fmtUnits(o.a,o.dec);
- return{id:o.id,lid:o.lid,d:o.d,st,amt,amtF:U.commas(amt),sym:'KARAVAN',ref:o.ref,to:o.dest,ws:short(o.dest),sn:o.sn,mint:C.mint,url:payUrl(o,true),qr:payUrl(o,false),left:live?Math.max(0,o.x-t):0,ttl:o.x-o.t,test:C.test,cl:C.cluster,tx:o.tx||'',exw:ex('account',o.dest),fee:hasFee(o)?(()=>{const P=parts(o);return{p:pctTxt(o.fb),sa:U.fmtUnits(P.sel,o.dec),saF:fmtU(P.sel,o.dec),fa:U.fmtUnits(P.fee,o.dec),faF:fmtU(P.fee,o.dec),tr:short(C.treasury),ext:ex('account',C.treasury)}})():null}}
+ return{id:o.id,lid:o.lid,d:o.d,n:o.n||0,pa:o.pa|0,st,amt,amtF:U.commas(amt),sym:'KARAVAN',ref:o.ref,to:o.dest,ws:short(o.dest),sn:o.sn,mint:C.mint,url:payUrl(o,true),qr:payUrl(o,false),left:live?Math.max(0,o.x-t):0,ttl:o.x-o.t,test:C.test,cl:C.cluster,tx:o.tx||'',exw:ex('account',o.dest),fee:hasFee(o)?(()=>{const P=parts(o);return{p:pctTxt(o.fb),sa:U.fmtUnits(P.sel,o.dec),saF:fmtU(P.sel,o.dec),fa:U.fmtUnits(P.fee,o.dec),faF:fmtU(P.fee,o.dec),tr:short(C.treasury),ext:ex('account',C.treasury)}})():null}}
 const mineActive=u=>{const d=D(),p=prim(u),t=now();for(const id in d.o){const o=d.o[id];if(o.st==='p'&&t<o.x&&prim(o.b)===p)return o}return null};
 function usedAmts(dest,t){const s=new Set(),d=D();for(const id in d.o){const o=d.o[id];if(o.dest!==dest||o.st==='paid')continue;if(t<o.x+LATE)s.add(o.a)}return s}
 
@@ -144,7 +174,7 @@ const ops={};
 ops['kvm.cfg']=(u)=>{
  if(!visible(u))return{ok:1,on:0};
  const c=cfg(),rdy=C.ready();
- return{ok:1,on:1,rdy:rdy?1:0,why:S.isMaster(u)?(rdy?'':C.why()):'',test:C.test,cl:C.cluster,sym:'KARAVAN',mint:C.mint,dec:C.dec(),ttl:c.ttl,wcd:c.wcd,vip:c.vip,vipOk:vipOk(u)?1:0,maxl:c.maxl,fb:c.fee,fp:pctTxt(c.fee),w:myWallet(u),exm:ex('token',C.mint),sell:sellInfo(u)}};
+ return{ok:1,on:1,rdy:rdy?1:0,why:S.isMaster(u)?(rdy?'':C.why()):'',test:C.test,cl:C.cluster,sym:'KARAVAN',mint:C.mint,dec:C.dec(),ttl:c.ttl,wcd:c.wcd,vip:c.vip,vipOk:vipOk(u)?1:0,maxl:c.maxl,mp:c.mp,mg:MINGOLD,fb:c.fee,fp:pctTxt(c.fee),w:myWallet(u),exm:ex('token',C.mint),sell:sellInfo(u)}};
 
 ops['kvm.wallet.set']=async(u,m)=>{
  const g=gate(u,false);if(g)return g;
@@ -165,18 +195,22 @@ ops['kvm.wallet.set']=async(u,m)=>{
 
 ops['kvm.list']=(u,m)=>{
  const g=gate(u,false);if(g)return g;sweep();
- const k=String(m.k||'');const l=Object.values(D().l).filter(L=>!k||L.k===k).sort((a,b)=>b.ts-a.ts).slice(0,200).map(L=>view(L,u));
+ const k=String(m.k||''),cx={hm:heldBy(now()),me:mineActive(u)};const l=Object.values(D().l).filter(L=>!k||L.k===k).sort((a,b)=>b.ts-a.ts).slice(0,200).map(L=>view(L,u,cx));
  return{ok:1,l,dec:C.dec(),test:C.test}};
 
 function escrow(u,m,k,id,pu,w){
- const base={id,u,nm:nmOf(u),pu:pu.toString(),w,ts:now(),st:'o',k};
+ const base={id,u,nm:nmOf(u),pu:pu.toString(),w,ts:now(),st:'o',k},pt=isF(k)&&!(m.pt!=null&&['0','false','no','off'].includes(String(m.pt).toLowerCase()))?1:0;   /* por partes: activado salvo que el vendedor lo apague */
  if(k==='gem'){const a=E.acct(u),q=Math.floor(+m.q);if(!(q>=1&&q<=1e6))return err('Cantidad de gemas inválida');if(E.gTot(a)<q)return err('No tienes tantas gemas');
   if(!E.spendGems(a,q,false,'Puestas en el Mercado KARAVAN'))return err('Saldo insuficiente');
-  D().l[id]=Object.assign(base,{k:'gem',q});E.pushEnt(u);return{ok:1}}
+  D().l[id]=Object.assign(base,{k:'gem',q,q0:q,pt});E.pushEnt(u);return{ok:1}}
+ if(k==='gold'){const a=E.acct(u),q=Math.floor(+m.q);if(!(q>=MINGOLD&&q<=MAXGOLD))return err('El oro se publica desde '+fmtN(MINGOLD)+' 🪙 en adelante (y hasta '+fmtN(MAXGOLD)+')');
+  if(E.avail(a,'gold')<q)return err('No tienes tanto oro (sincroniza e inténtalo de nuevo)');
+  E.deliver(u,{gold:-q,note:'📢 Oro puesto en el Mercado KARAVAN: −'+fmtN(q)+' 🪙 (queda en garantía hasta que se venda o lo retires)'});
+  D().l[id]=Object.assign(base,{k:'gold',q,q0:q,pt});return{ok:1}}
  const r=MK.ops['offer.new'](u,Object.assign({},m,{kind:k,p:1,cur:''}));if(!r||r.e)return r||err('No se pudo publicar');
  const o=DB.offers&&DB.offers[r.id];if(!o)return err('No se pudo publicar');
  delete DB.offers[r.id];try{S.bc('offers',r.id,o,null)}catch(e){}
- const q={};if(o.q)q.q=o.q;D().l[id]=Object.assign(base,{it:o.it,pet:o.pet,tk:o.tk,pv:o.pv,ec:o.ec,wh:o.wh},q,{k});return{ok:1}}
+ const q={};if(o.q)q.q=o.q;if(k==='tk'){q.q0=int(o.q);q.pt=pt}D().l[id]=Object.assign(base,{it:o.it,pet:o.pet,tk:o.tk,pv:o.pv,ec:o.ec,wh:o.wh},q,{k});return{ok:1}}
 
 ops['kvm.sell']=(u,m)=>{
  const g=gate(u,true);if(g)return g;sweep();
@@ -185,37 +219,50 @@ ops['kvm.sell']=(u,m)=>{
  const c=cfg(),w=D().w[prim(u)];if(!w||!w.a)return err('Primero registra tu wallet de cobro (pestaña «👛 Mi wallet»)');
  if((w.ok||0)>now())return err('Tu wallet nueva se podrá usar para publicar en '+Math.ceil((w.ok-now())/3600000)+' h (medida de seguridad por el cambio)');
  let pu;try{pu=parsePrice(m.price,C.dec())}catch(e){return err(e.message)}
- {const cp=sellCap(u,pu);if(cp)return err(cp)}   /* v611: topes diarios por cuenta */
+ const qq=k==='gold'?int(m.q):0;if(k==='gold'&&!(qq>=MINGOLD&&qq<=MAXGOLD))return err('El oro se publica desde '+fmtN(MINGOLD)+' 🪙 en adelante (y hasta '+fmtN(MAXGOLD)+')');   /* v612: primero se valida la cantidad, después el tope diario */
+ {const cp=sellCap(u,pu,k,qq);if(cp)return err(cp)}   /* v611: topes diarios por cuenta */
  const p=prim(u);if(Object.values(D().l).filter(L=>prim(L.u)===p).length>=c.maxl)return err('Máximo '+c.maxl+' anuncios activos');
  const a=E.acct(u);a.kvmN=(a.kvmN||[]).filter(x=>now()-x<600000);if(a.kvmN.length>=12)return err('Demasiadas publicaciones seguidas: espera unos minutos');
  const id='v'+E.rid(7),r=escrow(u,m,k,id,pu,w.a);if(r.e)return r;a.kvmN.push(now());S.dirty();
- if(LM){LM.ctr('kvp');if(!exempt(u)){LM.add(u,'kvn',1);LM.add(u,'kvt',Number(U.fmtUnits(pu,C.dec())))}}   /* v611: cuenta contra el tope diario (aunque luego lo cancele) */
- log('[kvm] '+nmOf(u)+' publica '+desc(D().l[id])+' por '+U.fmtUnits(pu,C.dec())+' KARAVAN → '+short(w.a));
+ if(LM){LM.ctr('kvp');if(!exempt(u)){LM.add(u,'kvn',1);LM.add(u,'kvt',Number(U.fmtUnits(pu,C.dec())))}if(k==='gold'){const gq=int(D().l[id].q);LM.ctr('kvg',gq);if(!exempt(u))LM.add(u,'kvg',gq)}}   /* v611: cuenta contra el tope diario (aunque luego lo cancele) */
+ log('[kvm] '+nmOf(u)+' publica '+desc(D().l[id])+' por '+U.fmtUnits(pu,C.dec())+' KARAVAN → '+short(w.a)+(D().l[id].pt===1?' · por partes (mínimo '+fmtN(minUnits(D().l[id]))+')':''));
  return{ok:1,id,ent:E.ent(u)}};
 
-ops['kvm.cancel']=(u,m)=>{sweep();const id=String(m.id||''),L=D().l[id];if(!L||prim(L.u)!==prim(u))return err('No es tu anuncio');if(L.st!=='o')return err('Alguien lo está pagando: espera unos minutos');
- if(L.k==='gem'){const a=E.acct(L.u);a.gem.own+=L.q|0;E.glAdd(a,L.q|0,'Anuncio del Mercado KARAVAN retirado');E.pushEnt(L.u)}else MK.giveBack(L);
+ops['kvm.cancel']=(u,m)=>{sweep();const id=String(m.id||''),L=D().l[id];if(!L||prim(L.u)!==prim(u))return err('No es tu anuncio');
+ if(isPart(L)){const h=heldOf(L,now());if(h>0)return err('Alguien está pagando '+fmtN(h)+' de este anuncio: espera unos minutos y podrás retirar lo que quede')}
+ else if(L.st!=='o')return err('Alguien lo está pagando: espera unos minutos');
+ if(L.k==='gem'){const a=E.acct(L.u);a.gem.own+=int(L.q);E.glAdd(a,int(L.q),'Anuncio del Mercado KARAVAN retirado');E.pushEnt(L.u)}
+ else if(L.k==='gold')E.deliver(L.u,{gold:int(L.q),note:'↩️ Oro devuelto: retiraste tu anuncio del Mercado KARAVAN (+'+fmtN(L.q)+' 🪙)'});
+ else MK.giveBack(L);
  delete D().l[id];S.dirty();return{ok:1,ent:E.ent(u)}};
 
 ops['kvm.buy']=(u,m)=>{
  const g=gate(u,true);if(g)return g;sweep();
  const d=D(),id=String(m.id||''),L=d.l[id];if(!L)return err('Ese anuncio ya no existe');
  if(prim(L.u)===prim(u))return err('Es tu propio anuncio');
- const me=mineActive(u);if(me&&me.lid===id)return Object.assign({ok:1,again:1},oview(me));
- if(L.st!=='o')return err('Alguien lo está pagando: espera unos minutos');
+ const me=mineActive(u),part=isPart(L);let n=part?int(m.n):qOf(L);
+ if(me&&me.lid===id){if(!part||!n||int(me.n)===n)return Object.assign({ok:1,again:1},oview(me));return err('Ya tienes un pago pendiente en este anuncio por otra cantidad ('+fmtN(me.n)+'): termínalo o cancélalo primero')}
+ if(part){const fr=freeOf(L,now()),mn=minUnits(L),all=qOf(L);
+  if(fr<1)return err('Ya no queda nada libre: otros compradores lo están pagando. Prueba en unos minutos');
+  if(!n&&fr===all)n=all;   /* un cliente que no manda cantidad: se toma todo, solo si el lote está completo y libre */
+  if(!n)return err('Elige cuántas unidades quieres comprar');
+  if(n>fr)return err('Solo quedan '+fmtN(fr)+' libres ahora mismo'+(fr<all?' (otros compradores están pagando el resto)':''));
+  if(!nOk(n,fr,mn))return err(n<mn?'La compra mínima en este anuncio es de '+fmtN(mn)+' ('+pctTxt(cfg().mp*100)+' % del lote)':'Si compras '+fmtN(n)+' quedarían '+fmtN(fr-n)+', menos del mínimo ('+fmtN(mn)+'). Compra todo lo que queda ('+fmtN(fr)+') o una cantidad menor')}
+ else if(L.st!=='o')return err('Alguien lo está pagando: espera unos minutos');
  if(me)return err('Ya tienes un pago pendiente: termínalo o cancélalo primero');
  const a=E.acct(u),t=now(),s=a.kvmS;if(s&&(s.n|0)>=3&&t-(+s.t||0)<MINU_T)return err('Dejaste varias compras sin pagar: espera '+Math.ceil((MINU_T-(t-s.t))/60000)+' min para volver a comprar');
  a.kvmB=(a.kvmB||[]).filter(x=>t-x<600000);if(a.kvmB.length>=8)return err('Demasiadas compras seguidas: espera unos minutos');
  let live=0;for(const k in d.o){const o=d.o[k];if(o.st==='p'&&t<o.x)live++}if(live>=MAXLIVE)return err('Hay muchas compras en curso ahora mismo: intenta de nuevo en un minuto');
- const dec=C.dec(),c=cfg(),sp=split(L.pu,c.fee);let amt=BigInt(L.pu),more={};
+ const dec=C.dec(),c=cfg(),price=part?portionPrice(L,n):BigInt(L.pu),sp=split(price,c.fee),dsc=desc(L,n);let amt=price,more={};
  if(sp.fee>0n){   /* CON comisión: el monto es exacto (la referencia identifica la orden); el pago doble lo arma /kvm-pay/<token> */
   if(!pubBase())return err('El Mercado KARAVAN todavía no puede cobrar la comisión: falta la dirección pública del servidor. Avisa al GM.');
   more={tk:newTk(),fb:c.fee,fa:sp.fee.toString(),sa:sp.sel.toString()}}
  else{const used=usedAmts(L.w,t);for(let i=0;i<=40;i++,amt+=1n)if(!used.has(amt.toString()))break;if(used.has(amt.toString()))return err('Ese vendedor tiene muchas ventas en curso: intenta en unos minutos')}
- const oid='o'+E.rid(8),o=d.o[oid]=Object.assign({id:oid,lid:id,b:u,su:L.u,sn:L.nm,d:desc(L),dest:L.w,a:amt.toString(),dec,ref:C.newRef(),t,x:t+TTLMS(),st:'p'},more);
- L.st='r';L.oid=oid;L.b=u;a.kvmB.push(t);S.dirty();
- inbox(L.u,'🏷️ Alguien está comprando «'+desc(L)+'» por '+U.fmtUnits(L.pu,dec)+' KARAVAN. Si paga, '+(sp.fee>0n?'recibirás '+fmtU(sp.sel,dec)+' KARAVAN ('+pctTxt(10000-c.fee)+' %) directo en tu wallet '+short(L.w)+' (el '+pctTxt(c.fee)+' % es la comisión del juego).':'los KARAVAN llegan directo a tu wallet '+short(L.w)+'.'),'s');
- log('[kvm] orden '+oid+': '+nmOf(u)+' compra '+desc(L)+' de '+L.nm+' por '+U.fmtUnits(amt,dec)+' KARAVAN → '+short(L.w)+(sp.fee>0n?' (vendedor '+U.fmtUnits(sp.sel,dec)+' + comisión '+U.fmtUnits(sp.fee,dec)+' a tesorería)':'')+(C.test?' · DEVNET':''));
+ const oid='o'+E.rid(8),o=d.o[oid]=Object.assign({id:oid,lid:id,b:u,su:L.u,sn:L.nm,d:dsc,dest:L.w,a:amt.toString(),dec,ref:C.newRef(),t,x:t+TTLMS(),st:'p',n,pa:part?1:0},more);
+ if(!part){L.st='r';L.oid=oid;L.b=u}   /* por porciones no se marca el anuncio: lo retenido se calcula con las órdenes */
+ a.kvmB.push(t);S.dirty();
+ inbox(L.u,'🏷️ Alguien está comprando «'+dsc+'» por '+U.fmtUnits(price,dec)+' KARAVAN'+(part&&n<qOf(L)?' (una parte de tu anuncio)':'')+'. Si paga, '+(sp.fee>0n?'recibirás '+fmtU(sp.sel,dec)+' KARAVAN ('+pctTxt(10000-c.fee)+' %) directo en tu wallet '+short(L.w)+' (el '+pctTxt(c.fee)+' % es la comisión del juego).':'los KARAVAN llegan directo a tu wallet '+short(L.w)+'.'),'s');
+ log('[kvm] orden '+oid+': '+nmOf(u)+' compra '+dsc+(part&&n<qOf(L)?' (parte de '+fmtN(qOf(L))+')':'')+' de '+L.nm+' por '+U.fmtUnits(amt,dec)+' KARAVAN → '+short(L.w)+(sp.fee>0n?' (vendedor '+U.fmtUnits(sp.sel,dec)+' + comisión '+U.fmtUnits(sp.fee,dec)+' a tesorería)':'')+(C.test?' · DEVNET':''));
  return Object.assign({ok:1},oview(o))};
 
 ops['kvm.abort']=(u,m)=>{sweep();const d=D(),o=d.o[String(m.id||'')];if(!o||prim(o.b)!==prim(u))return err('No hay un pago pendiente tuyo con ese número');
@@ -229,9 +276,9 @@ ops['kvm.status']=(u,m)=>{const o=D().o[String(m.id||'')];if(!o||prim(o.b)!==pri
  if(o.st!=='paid'&&now()<o.x+LATE&&now()-lastKick>3500){lastKick=now();scan()}
  const v=oview(o);v.chk=lastOk?Math.round((now()-lastOk)/1000):-1;if(o.st==='paid')v.ent=E.ent(u);return Object.assign({ok:1},v)};
 
-ops['kvm.box']=(u)=>{const g=gate(u,false);if(g)return g;sweep();const d=D(),p=prim(u),dec=C.dec();
- const mine=Object.values(d.l).filter(L=>prim(L.u)===p).sort((a,b)=>b.ts-a.ts).map(L=>view(L,u));
- const act=mineActive(u),S2=Object.values(d.s);
+ops['kvm.box']=(u)=>{const g=gate(u,false);if(g)return g;sweep();const d=D(),p=prim(u),dec=C.dec(),act=mineActive(u),cx={hm:heldBy(now()),me:act};
+ const mine=Object.values(d.l).filter(L=>prim(L.u)===p).sort((a,b)=>b.ts-a.ts).map(L=>view(L,u,cx));
+ const S2=Object.values(d.s);
  const buys=S2.filter(x=>prim(x.bu)===p).sort((a,b)=>b.t-a.t).slice(0,30).map(x=>({d:x.d,amt:U.commas(U.fmtUnits(x.a,dec)),fe:x.fa&&x.fa!=='0'?fmtU(x.fa,dec):'',t:x.t,sn:x.sn,tx:x.tx}));
  const sales=S2.filter(x=>prim(x.su)===p).sort((a,b)=>b.t-a.t).slice(0,30).map(x=>({d:x.d,amt:U.commas(U.fmtUnits(x.sa||x.a,dec)),fe:x.fa&&x.fa!=='0'?fmtU(x.fa,dec):'',t:x.t,bn:x.bnm,tx:x.tx}));
  return{ok:1,msgs:(d.bx[p]||[]).slice(0,60),mine,buying:act?oview(act):null,buys,sales,w:myWallet(u),adm:S.isMaster(u)?1:0,exb:ex('tx','')}};
@@ -257,17 +304,20 @@ function toReview(why_,sig,ts,delta,o,a,info){const d=D();if(d.tx[sig])return;d.
 function deliver(o,L,sig,a,how){
  const d=D(),bu=o.b,dec=o.dec;
  if(o.st==='paid')return false;
+ const n=int(o.n)||qOf(L),dsc=desc(L,n),rest=!!o.pa&&n<qOf(L);   /* rest: la orden era una porción y el anuncio sigue con lo que queda */
  const prev={st:o.st,x:o.x};o.st='paid';o.tx=sig;o.pt=now();o.bt=a.ts;o.how=how||'auto';o.rcv=a.delta.toString();o.snd=a.sender||'';d.tx[sig]={t:now(),o:o.id,s:'ok'};
- try{if(L.k==='gem'){const b=E.acct(bu);b.gem.own+=L.q|0;E.glAdd(b,L.q|0,'Mercado KARAVAN');E.pushEnt(bu)}else MK.deliverOffer(L,bu)}
+ try{if(L.k==='gem'){const b=E.acct(bu);b.gem.own+=n;E.glAdd(b,n,'Mercado KARAVAN');E.pushEnt(bu)}
+  else if(L.k==='gold')E.deliver(bu,{gold:n,note:'🪙 Compraste '+fmtN(n)+' de oro en el Mercado KARAVAN'})
+  else MK.deliverOffer(L.tk&&n!==int(L.q)?Object.assign({},L,{q:n}):L,bu)}
  catch(e){o.st=prev.st;o.x=prev.x;delete o.tx;delete o.pt;delete o.bt;delete o.how;delete o.rcv;delete o.snd;delete d.tx[sig];log('[kvm] ERROR entregando '+o.id+': '+(e&&e.stack||e));throw e}
- delete d.l[L.id];
- const P=parts(o),fr=a.tr!=null?BigInt(a.tr):0n,sid='s'+E.rid(6);d.s[sid]={id:sid,bu,bnm:nmOf(bu),su:L.u,sn:L.nm,d:desc(L),a:o.a,sa:P.sel.toString(),fa:fr.toString(),dec,tx:sig,t:now(),w:L.w,how:o.how};   /* fa = la comisión que de verdad llegó a la tesorería */
+ if(rest)L.q=qOf(L)-n;else delete d.l[L.id];
+ const P=parts(o),fr=a.tr!=null?BigInt(a.tr):0n,sid='s'+E.rid(6);d.s[sid]={id:sid,bu,bnm:nmOf(bu),su:L.u,sn:L.nm,d:dsc,k:L.k,n,a:o.a,sa:P.sel.toString(),fa:fr.toString(),dec,tx:sig,t:now(),w:L.w,how:o.how};   /* fa = la comisión que de verdad llegó a la tesorería */
  try{const ac=E.acct(bu);if(ac.kvmS)ac.kvmS={n:0,t:0}}catch(e){}
  S.dirty();
  const amt=U.commas(U.fmtUnits(o.a,dec));
- inbox(bu,'🛒 ¡Pago confirmado! Recibiste «'+desc(L)+'» (pagaste '+amt+' KARAVAN). Gracias por comprar.','b');
- inbox(L.u,fr>0n?'💰 Se vendió «'+desc(L)+'» por '+amt+' KARAVAN: recibiste '+fmtU(P.sel,dec)+' directo en tu wallet '+short(L.w)+' y '+fmtU(fr,dec)+' ('+pctTxt(o.fb)+' %) fue la comisión del juego.':'💰 Se vendió «'+desc(L)+'» por '+amt+' KARAVAN. El pago llegó directo a tu wallet '+short(L.w)+'.','s');
- log('[kvm] VENTA '+desc(L)+' · '+L.nm+' → '+nmOf(bu)+' · '+U.fmtUnits(o.a,dec)+' KARAVAN'+(fr>0n?' (vendedor '+U.fmtUnits(P.sel,dec)+' + comisión '+U.fmtUnits(fr,dec)+')':'')+' → '+short(L.w)+' · tx '+sig+' ('+o.how+')'+(C.test?' · DEVNET':''));
+ inbox(bu,'🛒 ¡Pago confirmado! Recibiste «'+dsc+'» (pagaste '+amt+' KARAVAN). Gracias por comprar.','b');
+ inbox(L.u,fr>0n?'💰 Se vendió «'+dsc+'»'+(rest?' (una parte de tu anuncio; quedan '+fmtN(qOf(L))+')':'')+' por '+amt+' KARAVAN: recibiste '+fmtU(P.sel,dec)+' directo en tu wallet '+short(L.w)+' y '+fmtU(fr,dec)+' ('+pctTxt(o.fb)+' %) fue la comisión del juego.':'💰 Se vendió «'+dsc+'»'+(rest?' (una parte de tu anuncio; quedan '+fmtN(qOf(L))+')':'')+' por '+amt+' KARAVAN. El pago llegó directo a tu wallet '+short(L.w)+'.','s');
+ log('[kvm] VENTA '+dsc+(rest?' (parte; quedan '+fmtN(qOf(L))+')':'')+' · '+L.nm+' → '+nmOf(bu)+' · '+U.fmtUnits(o.a,dec)+' KARAVAN'+(fr>0n?' (vendedor '+U.fmtUnits(P.sel,dec)+' + comisión '+U.fmtUnits(fr,dec)+')':'')+' → '+short(L.w)+' · tx '+sig+' ('+o.how+')'+(C.test?' · DEVNET':''));
  return true}
 /* de un ingreso ya leído: ¿a qué orden pertenece? por referencia, o por wallet del vendedor + monto exacto dentro de la ventana.
    Las órdenes CON comisión solo se entregan por referencia (la transacción que arma el juego, con los dos pagos); un pago directo al
@@ -288,11 +338,16 @@ function settle(o,sig,a,ta){
  if(a.delta<need){toReview('Monto menor al de la orden ('+(P.fee>0n?'el vendedor recibió ':'pagó ')+U.fmtUnits(a.delta,dec)+', faltan '+U.fmtUnits(need-a.delta,dec)+')',sig,a.ts,a.delta,o,a);return}
  if(P.fee>0n){const td=ta?ta.delta:0n;if(td<P.fee){toReview('Pagó al vendedor, pero la comisión del juego NO llegó completa a la tesorería (llegaron '+U.fmtUnits(td,dec)+' de '+U.fmtUnits(P.fee,dec)+')',sig,a.ts,a.delta,o,a);return}}
  const L=d.l[o.lid];
- const mineRes=L&&L.st==='r'&&L.oid===o.id,free=L&&L.st==='o'&&!L.oid;
  if(!L){toReview('Pagó, pero el artículo ya no existe (se vendió a otro o fue retirado). El vendedor recibió los KARAVAN: hay que devolverlos',sig,a.ts,a.delta,o,a);return}
- if(!mineRes&&!free){toReview('Pagó, pero el artículo ya está reservado por otro comprador',sig,a.ts,a.delta,o,a);return}
+ let how='auto';
+ if(o.pa){const t=now(),fr=freeOf(L,t,o.id);   /* por porciones: ¿siguen libres sus unidades? (las de otras órdenes en pago no cuentan) */
+  if(fr<int(o.n)){toReview('Pagó, pero ya no quedan tantas unidades libres en el anuncio (quedan '+fmtN(fr)+' libres y la orden era de '+fmtN(o.n)+'). El vendedor recibió los KARAVAN: hay que devolverlos',sig,a.ts,a.delta,o,a);return}
+  how=holds(o,t)?'auto':'late'}
+ else{const mineRes=L.st==='r'&&L.oid===o.id,free=L.st==='o'&&!L.oid;
+  if(!mineRes&&!free){toReview('Pagó, pero el artículo ya está reservado por otro comprador',sig,a.ts,a.delta,o,a);return}
+  how=mineRes?'auto':'late'}
  if(L.w!==o.dest){toReview('La wallet del anuncio no coincide con la de la orden',sig,a.ts,a.delta,o,a);return}
- deliver(o,L,sig,a,mineRes?'auto':'late');
+ deliver(o,L,sig,a,how);
  if(a.delta>need)pushRv('Pagó de más ('+U.fmtUnits(a.delta-need,dec)+' KARAVAN de sobra): ya se entregó, el vendedor puede devolver el sobrante si quiere',sig,a.ts,a.delta-need,o,a,true)}
 function handle(sig,t,o0,dest){
  const d=D();if(d.tx[sig])return;
@@ -357,7 +412,7 @@ async function txRequest(o,account){
  const P=parts(o);
  if(o.st==='paid')return{st:409,j:{message:'Esta orden ya está pagada. No vuelvas a pagar.'}};
  if(o.st!=='p'||now()>=o.x)return{st:410,j:{message:'Esta orden ya venció. Vuelve al juego y pulsa Comprar otra vez.'}};
- const L=D().l[o.lid];if(!L||!(L.st==='r'&&L.oid===o.id))return{st:410,j:{message:'Este artículo ya no está reservado para ti. Vuelve al juego.'}};
+ const L=D().l[o.lid];if(!L||!(o.pa?qOf(L)>=int(o.n):(L.st==='r'&&L.oid===o.id)))return{st:410,j:{message:'Este artículo ya no está reservado para ti. Vuelve al juego.'}};
  if(!hasFee(o))return{st:400,j:{message:'Esta orden no usa solicitud de transacción.'}};
  if(!C.ready())return{st:503,j:{message:'El Mercado KARAVAN no está listo ahora mismo. Intenta de nuevo en un minuto.'}};
  if(!(U.isKey(account)&&U.onCurve(U.b58dec(account))))return{st:400,j:{message:'La dirección de tu wallet no es válida.'}};
@@ -400,7 +455,7 @@ function claimTreasury(a){const d=D();for(const id in d.o){const o=d.o[id];if(o.
 const gm=u=>S.isMaster(u)?null:err('Solo el master');
 ops['adm.kvm.get']=(u)=>{const x=gm(u);if(x)return x;sweep();
  const c=cfg(),d=D(),t=now(),dec=C.dec();let n=0,tok=0n,live=0,fees=0n;for(const id in d.s){n++;tok+=BigInt(d.s[id].a);fees+=BigInt(d.s[id].fa||0)}for(const id in d.o){const o=d.o[id];if(o.st==='p'&&t<o.x)live++}
- let lo=0,lr=0;for(const id in d.l){if(d.l[id].st==='o')lo++;else lr++}
+ let lo=0,lr=0;const hm=heldBy(t);for(const id in d.l){const L=d.l[id];if(isPart(L)?!(hm[id]>0):L.st==='o')lo++;else lr++}
  const orders=Object.values(d.o).sort((a,b)=>b.t-a.t).slice(0,12).map(o=>({id:o.id,d:o.d,b:nmOf(o.b),sn:o.sn,w:short(o.dest),amt:U.commas(U.fmtUnits(o.a,o.dec)),fe:hasFee(o)?fmtU(o.fa,o.dec):'',st:o.st==='paid'?'paid':(o.st==='p'&&t<o.x?'p':o.st==='x'?'x':'exp'),how:o.how||'',t:o.t,tx:o.tx||''}));
  const sales=Object.values(d.s).sort((a,b)=>b.t-a.t).slice(0,8).map(x=>({d:x.d,sn:x.sn,bn:x.bnm,amt:U.commas(U.fmtUnits(x.a,dec)),t:x.t,tx:x.tx}));
  return{ok:1,cfg:c,fp:pctTxt(c.fee),pub:pubBase(),conf:C.configured(),rdy:C.ready()?1:0,why:C.why(),test:C.test,cl:C.cluster,mint:C.mint,dec,
@@ -408,8 +463,8 @@ ops['adm.kvm.get']=(u)=>{const x=gm(u);if(x)return x;sweep();
 ops['adm.kvm.set']=(u,m)=>{const x=gm(u);if(x)return x;
  const cf=DB.cfg=DB.cfg||{},old=cfg(),by=String((E.acct(u)||{}).nm||u).slice(0,18),n=(v,d,lo,hi)=>{if(v==null||v==='')return d;v=Math.round(+v);return Number.isFinite(v)&&v>=lo&&v<=hi?v:null};
  const nw={m:n(m.m,old.m,0,2),ttl:n(m.ttl,old.ttl,5,60),gr:n(m.gr,old.gr,0,30),wcd:n(m.wcd,old.wcd,0,168),vip:n(m.vip,old.vip,0,1),maxl:n(m.maxl,old.maxl,1,50),
-  lv:n(m.lv,old.lv,1,1200),age:n(m.age,old.age,0,365),gg:n(m.gg,old.gg,0,1),dmax:n(m.dmax,old.dmax,0,1000),dnew:n(m.dnew,old.dnew,0,1000),dold:n(m.dold,old.dold,0,365),dtok:n(m.dtok,old.dtok,0,1e12)};
- if(Object.values(nw).some(v=>v==null))return err('Revisa los valores: modo 0 a 2, vigencia 5 a 60 min, margen 0 a 30 min, espera de wallet nueva 0 a 168 h, VIP 0 o 1, anuncios por jugador 1 a 50, nivel mínimo para vender 1 a 1200, días de antigüedad 0 a 365, Google 0 o 1, publicaciones por día 0 a 1000 (0 = sin tope), primer mes 0 a 1000, días del primer mes 0 a 365, tope diario en KARAVAN 0 o más (0 = sin tope)');
+  lv:n(m.lv,old.lv,1,1200),age:n(m.age,old.age,0,365),gg:n(m.gg,old.gg,0,1),dmax:n(m.dmax,old.dmax,0,1000),dnew:n(m.dnew,old.dnew,0,1000),dold:n(m.dold,old.dold,0,365),dtok:n(m.dtok,old.dtok,0,1e12),mp:n(m.mp,old.mp,1,100),dgold:n(m.dgold,old.dgold,0,1e12)};
+ if(Object.values(nw).some(v=>v==null))return err('Revisa los valores: modo 0 a 2, vigencia 5 a 60 min, margen 0 a 30 min, espera de wallet nueva 0 a 168 h, VIP 0 o 1, anuncios por jugador 1 a 50, nivel mínimo para vender 1 a 1200, días de antigüedad 0 a 365, Google 0 o 1, publicaciones por día 0 a 1000 (0 = sin tope), primer mes 0 a 1000, días del primer mes 0 a 365, tope diario en KARAVAN 0 o más (0 = sin tope), compra mínima por partes 1 a 100 % del lote (100 = solo el lote entero), oro puesto en venta por día 0 o más (0 = sin tope)');
  nw.fee=old.fee;
  if(m.fee!=null&&m.fee!==''){const t=String(m.fee).trim().replace(',','.').replace('%','').trim();
   if(!/^\d{1,2}(\.\d{1,2})?$/.test(t))return err('La comisión se escribe en porcentaje, de 0 a 10 (por ejemplo 3 o 2.5)');
@@ -422,20 +477,31 @@ ops['adm.kvm.set']=(u,m)=>{const x=gm(u);if(x)return x;
  if(nw.m>0&&nw.fee>0&&!pubBase())return err('Con comisión hace falta la dirección pública del servidor (variable KVM_PUBLIC_URL en Render; en Render suele llenarse sola). Mientras tanto pon la comisión en 0.');
  if(nw.m===2&&!C.ready())return err('No puedo encender para todos: la comprobación de la cadena falla ('+(C.why()||'sin comprobar')+')');
  cf.kvm=Object.assign({},nw,{ts:now(),by:String((E.acct(u)||{}).nm||u).slice(0,20)});S.dirty();
- const txt='modo '+['APAGADO','solo master y probadores','todos'][nw.m]+' · orden '+nw.ttl+' min (+'+nw.gr+') · wallet nueva espera '+nw.wcd+' h · VIP '+(nw.vip?'sí':'no')+' · máx. '+nw.maxl+' anuncios · comisión '+pctTxt(nw.fee)+' % · '+nw.tp.length+' probador(es) · vende: nivel '+nw.lv+', '+nw.age+' d'+(nw.gg?', Google':'')+', '+(nw.dmax||'sin tope')+'/día ('+(nw.dnew||'sin tope')+' los primeros '+nw.dold+' d), KARAVAN/día '+(nw.dtok||'sin tope');S.log('[master] Mercado KARAVAN: '+txt+(C.test?' · DEVNET':''));
+ const txt='modo '+['APAGADO','solo master y probadores','todos'][nw.m]+' · orden '+nw.ttl+' min (+'+nw.gr+') · wallet nueva espera '+nw.wcd+' h · VIP '+(nw.vip?'sí':'no')+' · máx. '+nw.maxl+' anuncios · comisión '+pctTxt(nw.fee)+' % · '+nw.tp.length+' probador(es) · vende: nivel '+nw.lv+', '+nw.age+' d'+(nw.gg?', Google':'')+', '+(nw.dmax||'sin tope')+'/día ('+(nw.dnew||'sin tope')+' los primeros '+nw.dold+' d), KARAVAN/día '+(nw.dtok||'sin tope')+', oro/día '+(nw.dgold?fmtN(nw.dgold):'sin tope')+' · por partes: mínimo '+nw.mp+' %';S.log('[master] Mercado KARAVAN: '+txt+(C.test?' · DEVNET':''));
  try{const e=S.ECO;e.gm=e.gm||{};e.gm.log=e.gm.log||[];e.gm.log.unshift({t:now(),by,k:'kvm',to:'',q:0,m:txt.slice(0,80)});if(e.gm.log.length>200)e.gm.log.length=200;S.dirty()}catch(z){}
  if(nw.m>0){Promise.resolve(C.probe()).then(()=>C.pxFetch()).catch(()=>{})}
  return{ok:1,cfg:nw}};
 ops['adm.kvm.rv']=(u)=>{const x=gm(u);if(x)return x;const d=D();
- const l=d.rv.filter(r=>!r.done).slice(-100).reverse().map(r=>{const o=r.oid&&d.o[r.oid],L=o&&d.l[o.lid];return Object.assign({},r,{can:(!r.info&&o&&o.st!=='paid'&&L&&((L.st==='r'&&L.oid===o.id)||(L.st==='o'&&!L.oid))&&BigInt(r.delta)>=parts(o).sel)?1:0,exw:r.w?ex('account',r.w):''})});
+ const l=d.rv.filter(r=>!r.done).slice(-100).reverse().map(r=>{const o=r.oid&&d.o[r.oid],L=o&&d.l[o.lid];return Object.assign({},r,{can:(!r.info&&canDel(o,L)&&BigInt(r.delta)>=parts(o).sel)?1:0,exw:r.w?ex('account',r.w):''})});
  return{ok:1,l,dec:C.dec(),test:C.test,ext:ex('tx','')}};
 ops['adm.kvm.rvok']=(u,m)=>{const x=gm(u);if(x)return x;const d=D(),r=d.rv.find(z=>z.tx===String(m.tx||''));if(!r)return err('No encontrado');if(r.done)return err('Ya estaba resuelto');
  if(m.deliver){const o=r.oid&&d.o[r.oid],L=o&&d.l[o.lid];if(!o||o.st==='paid'||!L)return err('Esa orden ya no se puede entregar');if(r.info)return err('Este aviso es solo informativo');
   if(BigInt(r.delta)<parts(o).sel)return err('El monto recibido es menor que el de la orden: no se puede entregar');
-  if(!((L.st==='r'&&L.oid===o.id)||(L.st==='o'&&!L.oid)))return err('El artículo ya está reservado por otro comprador');
+  if(!canDel(o,L))return err(o.pa?'Ya no quedan tantas unidades libres en ese anuncio':'El artículo ya está reservado por otro comprador');
   try{deliver(o,L,r.tx,{ts:r.ts,delta:BigInt(r.delta),sender:r.snd,tr:(r.tr!==''&&r.tr!=null)?BigInt(r.tr):undefined},'manual')}catch(e){return err('No se pudo entregar: '+String((e&&e.message)||e))}}
  r.done=1;r.by=String((E.acct(u)||{}).nm||u).slice(0,20);r.dt=now();S.dirty();return{ok:1}};
 
+/* v612 · GET /kvm-rules: las reglas EN VIGOR del Mercado (solo lectura, sin datos de nadie). La wiki las muestra tal cual están hoy, junto a los valores de fábrica. */
+function rulesJson(){const c=cfg();return{ok:1,t:now(),mode:c.m,on:c.m>0?1:0,test:C.test?1:0,sym:'KARAVAN',
+ fee:c.fee,fp:pctTxt(c.fee),vip:c.vip,lv:c.lv,age:c.age,gg:c.gg,dmax:c.dmax,dnew:c.dnew,dold:c.dold,dtok:c.dtok,dgold:c.dgold,mp:c.mp,maxl:c.maxl,ttl:c.ttl,gr:c.gr,wcd:c.wcd,mg:MINGOLD,wh:30,df:Object.assign({},DEFS)}}
+function httpRules(q,r){
+ const H=Object.assign({},TXH,{'cache-control':'public, max-age=30','access-control-allow-methods':'GET,HEAD,OPTIONS'});
+ const send=(st,j)=>{if(r.headersSent)return;const b=Buffer.from(JSON.stringify(j));H['content-length']=b.length;r.writeHead(st,H);r.end(q.method==='HEAD'?undefined:b)};
+ try{if(q.method==='OPTIONS'){r.writeHead(204,H);r.end();return}
+  if(q.method!=='GET'&&q.method!=='HEAD')return send(405,{message:'Método no permitido'});
+  const ip=String(q.headers['x-forwarded-for']||q.socket.remoteAddress||'').split(',')[0].trim().slice(0,64);
+  if(!rateOk('r'+ip))return send(429,{message:'Demasiados intentos. Espera un minuto.'});
+  send(200,rulesJson())}catch(e){try{send(500,{message:'Error del servidor'})}catch(z){}}}
 setInterval(()=>{try{sweep()}catch(e){}},30000).unref();
-return{ops,start,http:httpPay,get:id=>D().o[id]||null,on:()=>C.configured()&&cfg().m>0,
- _t:{split,parts,pctTxt,pubBase,hasFee,fmtU,txRequest,httpPay,byTk,BH,RL,rateOk,claimTreasury,blockhash,NXD,D,cfg,parsePrice,usdOf,checkWallet,sweep,scan,handle,settle,deliver,candidates,oview,view,payUrl,usedAmts,toReview,pushRv,liveOrders,short,busy:()=>busy,NX,lastOk:()=>lastOk}}};
+return{ops,start,http:httpPay,rules:httpRules,defs:DEFS,get:id=>D().o[id]||null,on:()=>C.configured()&&cfg().m>0,
+ _t:{int,isF,isPart,qOf,q0Of,portionPrice,minUnits,heldBy,heldOf,freeOf,nOk,canDel,desc,sellCap,sellInfo,rulesJson,escrow,MINGOLD,split,parts,pctTxt,pubBase,hasFee,fmtU,txRequest,httpPay,byTk,BH,RL,rateOk,claimTreasury,blockhash,NXD,D,cfg,parsePrice,usdOf,checkWallet,sweep,scan,handle,settle,deliver,candidates,oview,view,payUrl,usedAmts,toReview,pushRv,liveOrders,short,busy:()=>busy,NX,lastOk:()=>lastOk}}};

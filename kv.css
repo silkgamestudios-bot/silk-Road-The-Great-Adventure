@@ -45,6 +45,8 @@ button{font:inherit;cursor:pointer;color:inherit;background:none;border:0}
 .nav .play{margin-left:6px;background:linear-gradient(180deg,#ffe9a0,#ffc233 55%,#e08d12);color:#3a1f06;font-weight:900;box-shadow:0 0 0 1px #fff7 inset,0 4px 16px rgba(255,170,30,.45)}
 .nav .play:hover{filter:brightness(1.08);color:#3a1f06}
 @media(max-width:760px){.brand span{display:none}.nav a{padding:9px 10px;font-size:11px;letter-spacing:.08em}.nav a.opt{display:none}}
+.nav a{white-space:nowrap}
+@media(max-width:400px){.top .wrap{gap:8px}.nav{gap:2px}.nav a{padding:9px 7px;font-size:10.5px;letter-spacing:.05em}.nav .play{margin-left:2px}}
 
 /* ---------- botones ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 26px;border-radius:999px;border:2px solid var(--turq);background:linear-gradient(180deg,rgba(14,70,92,.94),rgba(7,34,58,.96));color:#eafffb;font-family:var(--title);font-weight:700;letter-spacing:.13em;text-transform:uppercase;font-size:14px;text-decoration:none!important;transition:.22s;box-shadow:0 6px 20px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25)}

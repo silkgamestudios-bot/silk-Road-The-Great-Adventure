@@ -1,5 +1,5 @@
 'use strict';
-/* Karavan Online · v611 · TOPES DIARIOS POR CUENTA + TABLERO DE MEDICIÓN (Zona GM › 🪙 Oro › 🧱 Topes y medición)
+/* Karavan Online · v611 (v612: el tablero del Mercado KARAVAN suma también el ORO vendido; el contador «kvg» de karavan-market.js llega solo) · TOPES DIARIOS POR CUENTA + TABLERO DE MEDICIÓN (Zona GM › 🪙 Oro › 🧱 Topes y medición)
 
    Qué hace (todo se puede cambiar en Zona GM; «0» = sin tope):
    1) Gemas compradas con ORO en el Mercado de Gemas (libro de ofertas de seda.js): tope por cuenta y por día (ventana móvil de 24 h). Por defecto 10 gemas.
@@ -146,10 +146,10 @@ function gemBoard(){
   min:n?Math.min(...pr):0,max:n?Math.max(...pr):0,vol:h.reduce((s,x)=>s+(+x.n||0),0),t0:n?h[0].ts:0,t1:n?h[n-1].ts:0,
   ask:asks.length?Math.min(...asks):null,bid:bids.length?Math.max(...bids):null}}
 function kvmBoard(){
- const K=S.DB.kvm||{},c=now()-7*DAY,sales=Object.values(K.s||{}).filter(x=>x&&x.t>=c),by={};let vol=0;const pr=[];
- for(const x of sales){let v=0;try{v=Number(BigInt(String(x.a||'0')))/Math.pow(10,x.dec|0)}catch(e){continue}if(!Number.isFinite(v))continue;vol+=v;pr.push(v);const p=E.prim(x.su);by[p]=(by[p]||0)+v}
+ const K=S.DB.kvm||{},c=now()-7*DAY,sales=Object.values(K.s||{}).filter(x=>x&&x.t>=c),by={};let vol=0,gold=0;const pr=[];
+ for(const x of sales){let v=0;try{v=Number(BigInt(String(x.a||'0')))/Math.pow(10,x.dec|0)}catch(e){continue}if(!Number.isFinite(v))continue;vol+=v;pr.push(v);const p=E.prim(x.su);by[p]=(by[p]||0)+v;if(x.k==='gold'){const g=+x.n;if(Number.isFinite(g)&&g>0)gold+=g}}
  const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0],rv=(K.rv||[]).filter(r=>!r.done&&!r.info),old=rv.reduce((m,r)=>Math.min(m,r.r||now()),now());
- return{n:sales.length,vol:Math.round(vol),sellers:Object.keys(by).length,med:Math.round(med(pr)),top:top?nmOfP(top[0]):'',share:top&&vol>0?Math.round(top[1]/vol*1000)/10:0,rv:rv.length,rvAge:rv.length?Math.round((now()-old)/36e5):0}}
+ return{n:sales.length,vol:Math.round(vol),gold:Math.round(gold),sellers:Object.keys(by).length,med:Math.round(med(pr)),top:top?nmOfP(top[0]):'',share:top&&vol>0?Math.round(top[1]/vol*1000)/10:0,rv:rv.length,rvAge:rv.length?Math.round((now()-old)/36e5):0}}
 function capBoard(){
  const c=cfg(),L=LIM(),out={gb:0,tg:0,gbd:[]};
  for(const p in L){const o=L[p];if(c.gb>0&&used(p,'gb')>=c.gb)out.gb++;if(c.tg>0&&used(p,'tg')>=c.tg)out.tg++;
@@ -161,7 +161,7 @@ function board(){
  const M=(S.ECO.mt&&S.ECO.mt.days)||{},days=part('días',()=>Object.keys(M).sort().reverse().slice(0,7).map(d=>Object.assign({d},M[d])),[]);
  const c=cfg();let accs=part('cuentas',()=>{const seen=new Set();for(const id in (S.ECO.acc||{})){const a=S.ECO.acc[id];if(a&&typeof a==='object'&&!E.chBlank(a))seen.add(E.prim(id))}return seen.size},0);
  return{ok:1,cfg:c,def:DEF,today:dayKey(),days,accs,gold:part('oro',goldBoard,{rows:[],near:[],n:0}),conc:part('concentración',concBoard,{n:0,tot:0,top1:0,top10:0,max:0}),cross:part('cruces',crossBoard,{wa:[],ip:[],w:[]}),
-  gem:part('gemas',gemBoard,{n:0}),kvm:part('mercado karavan',kvmBoard,{n:0,vol:0,sellers:0,med:0,top:'',share:0,rv:0,rvAge:0}),caps:part('topes',capBoard,{gb:0,tg:0,gbd:[]})}}
+  gem:part('gemas',gemBoard,{n:0}),kvm:part('mercado karavan',kvmBoard,{n:0,vol:0,gold:0,sellers:0,med:0,top:'',share:0,rv:0,rvAge:0}),caps:part('topes',capBoard,{gb:0,tg:0,gbd:[]})}}
 
 /* ---------- limpieza (cada hora) ---------- */
 function clean(){const t=now(),c=t-DAY;let ch=0;const L=S.ECO.lim;if(L)for(const p in L){const o=L[p];let live=0;for(const k in o){if(Array.isArray(o[k])&&o[k].length&&Array.isArray(o[k][0])){while(o[k].length&&o[k][0][0]<c)o[k].shift();if(o[k].length)live++;else{delete o[k];ch=1}}else if(Array.isArray(o[k])&&o[k].length){const dk=dayKey(t-8*DAY);o[k]=o[k].filter(x=>typeof x!=='string'||x>=dk);if(o[k].length)live++;else{delete o[k];ch=1}}}if(!live){delete L[p];ch=1}}

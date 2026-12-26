@@ -5,6 +5,7 @@
 const N=window.SRNET;if(!N)return;
 let uwJ=0,WBAD=0,on=0,OT={},WQ=[],lx=0,ly=0,ft=0,OFX=[],SM=[],LS=0;   // SM: id del servidor → enemigo (solo los 'base'); LS: último snapshot
 const ready=()=>P&&P.chosen&&P.name;
+window.SROTP=u=>{const o=OT[u];return o?{x:o.rx,y:o.ry}:null};   /* v605: posición de otro jugador (para las corrientes de la Estrella) */
 const SKIP=e=>e.boss||e.guard||e.wild||e.tmp||e.alpha||e.vec||e.tpl||e.nsp;
 /* Solo se congelan los enemigos BASE (índice < n, los que el servidor conoce). Los creados durante la partida
    (cuevas/torre, súbditos, estatua zodiacal, dragón, depredador…) se quedan en modo local: si los congelaba al
@@ -18,6 +19,7 @@ const GSL=new Set();/* v581: mobs que se deslizan hacia la posición del servido
 function freeze(n){const t=Date.now();dynClr();SM=[];E.forEach((e,i)=>{if(i>=n||SKIP(e))return;e.sid=i;e.sync=1;e.stun=1e9;e.lt=t;SM[i]=e})}   // la IA local se apaga: manda el servidor
 N.onopen=()=>{uwJ=0;on=0;WBAD=0;PV.on=0;PV.t=null};
 N.onmsg=m=>{
+ if(m.t=='wes'){try{window.SRES&&SRES.msg(m)}catch(e){}return}   /* v605: LA ESTRELLA DE LAS OCHO SENDAS */
  if(m.t=='wnc'){try{window.SREST&&SREST.msg(m)}catch(e){}return}   /* v391: ANTORCHA: lista de antorchas clavadas de mi zona */
  if(m.t=='wnq'){try{window.SREST&&SREST.ans(m)}catch(e){}return}   /* v391: ANTORCHA: respuesta a «clavar» */
  if(m.t=='wsd'){try{sqShout(m)}catch(e){}return}
@@ -68,7 +70,7 @@ function snap(m){const seen={};if(m.ud){try{window.SRUD&&SRUD(m.ud)}catch(e){}}
   if(e.dead>0)e.dead=0;e.stun=1e9;const dx=b[1]-e.x,dy=b[2]-e.y;e.mov=Math.abs(dx)+Math.abs(dy)>.5?1:0;
   if(e.mov)e.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');if(Math.abs(dx)+Math.abs(dy)>220){e.x=b[1];e.y=b[2]}else{e.gx=b[1];e.gy=b[2];e.gs=1;GSL.add(e)}e.hp=b[3]}
  if(m.hv)for(const h of m.hv){if(FT.length>=60)break;FT.push({x:h[3]+Math.random()*14-7,y:h[4]-14,t:.9,d:0,o:0,k:'dm',s:String(h[1]),c:'#8fd8ff'})}
- if(m.at){const n=Date.now();for(const a of m.at){try{window.FXM&&FXM.remote(a)}catch(e){}if(a[6]==='zone'&&window.FXM)continue;OFX.push({u:a[0],k:a[1],a:a[2],x:a[3],y:a[4],t:n,ty:a[6]||'',r:a[7]|0})}if(OFX.length>80)OFX.splice(0,OFX.length-80)}pvSync()}
+ if(m.at){const n=Date.now();for(const a of m.at){try{window.FXM&&FXM.remote(a)}catch(e){}if((a[6]==='zone'||a[6]==='pet')&&window.FXM)continue;OFX.push({u:a[0],k:a[1],a:a[2],x:a[3],y:a[4],t:n,ty:a[6]||'',r:a[7]|0})}if(OFX.length>80)OFX.splice(0,OFX.length-80)}pvSync()}
 function reward(m){const t=[],g=Math.round(m.g*goldM()*(1+eqT().gd/100)),auto=typeof pa==='function'&&pa('lt');
  /* v390: BOTÍN COMO LO PROGRAMADO. El servidor decide qué cae; aquí se genera igual que sin conexión según el monstruo que murió:
     el objeto sale de su nivel (antes: siempre un común nivel 1 que valía 324 🪙 sin importar el monstruo), más poción de MP, carne, calabazas/monedas de evento, materiales (pieles, telas), bolsos, tareas y encargo. */
@@ -207,8 +209,11 @@ setInterval(()=>{if(!ready()||!N.up())return;
 setInterval(()=>{if(!on||!LS)return;const n=Date.now();if(n-LS>1500)return;   // vigilante: si el servidor no reporta un enemigo cercano en 4 s, vuelve a modo local (nunca queda inmortal)
  for(const e of NR){if(!e.sync||n-(e.lt||0)<4000||Math.abs(e.x-P.x)>800||Math.abs(e.y-P.y)>800)continue;if(e.dyn){dynRm(e.sid);continue}e.sync=0;e.stun=0;e.gs=0;e.sid=-1;if(!(e.hp>0))e.hp=Math.max(1,Math.round(e.mx*.05))}},1000);
 setInterval(()=>{const dgOn=typeof DG!=='undefined'&&DG.f&&XM.length>0;if(!on&&!dgOn)return;for(const e of (dgOn?XM:GSL)){if(!e||!e.gs){if(!dgOn)GSL.delete(e);continue}const dx=e.gx-e.x,dy=e.gy-e.y;if(Math.abs(dx)+Math.abs(dy)<1.5){e.x=e.gx;e.y=e.gy;e.gs=0;if(dgOn)e.mov=0;else GSL.delete(e)}else{e.x+=dx*.4;e.y+=dy*.4;if(dgOn){e.mov=1;e.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up')}}}},33);
-const _sk=skill;skill=function(i){const s0=P.sc?+P.sc[i]||0:0;_sk(i);if(on&&P.sc&&(+P.sc[i]||0)>s0+.2){const sp=(SP[P.cls|0]||[])[i]||{};const fd={left:Math.PI,right:0,up:-Math.PI/2,down:Math.PI/2}[P.dir||'down'];let b=null,bd=560;for(const e of E){if(!e.sync||e.dead>0)continue;const d=Math.hypot(e.x-P.x,e.y-P.y);if(d<bd){bd=d;b=e}}const wa={t:'wa',k:P.cls|0,a:b?Math.atan2(b.y-P.y,b.x-P.x):fd,ty:String(sp.t||'hit'),r:Math.round((sp.r||90)),hs:typeof hWalk=='function'?Math.round(hWalk()):54};if(sp.t==='zone'&&window.FXM&&FXM.lastZ&&Date.now()-FXM.lastZ.t<800){const z=FXM.lastZ;wa.si=i;wa.zx=z.x;wa.zy=z.y;wa.r=z.R;wa.zd=z.dur;wa.zp=z.pl;wa.zl=z.sl;wa.zvx=z.vx;wa.zvy=z.vy;wa.a=z.a}N.send(wa)}};
-const _atk=atk;atk=function(auto){const c0=P.cd;_atk(auto);if(on&&!(c0>0)&&P.cd>0){let b=null,bd=560;for(const e of E){if(!e.sync||e.dead>0)continue;const d=Math.hypot(e.x-P.x,e.y-P.y);if(d<bd){bd=d;b=e}}const fd={left:Math.PI,right:0,up:-Math.PI/2,down:Math.PI/2}[P.dir||'down'];N.send({t:'wa',k:P.cls|0,a:b?Math.atan2(b.y-P.y,b.x-P.x):fd})}};
+/* v603: instintos de mascota → 'wa' con ty 'pet'. El servidor deja pasar un 'wa' cada 80 ms: se separan ≥110 ms de cualquier otro (cola de 4) para que no los descarte */
+let PXWAT=0,PXQ=[],PXTM=0;function pxPump(){PXTM=0;try{if(!on){PXQ.length=0;return}if(PXQ.length&&Date.now()-PXWAT>=110){PXWAT=Date.now();N.send(PXQ.shift())}if(PXQ.length)PXTM=setTimeout(pxPump,Math.max(15,112-(Date.now()-PXWAT)))}catch(e){PXQ.length=0}}
+window.PXNET=function(wa){try{if(!on)return;if(!PXQ.length&&Date.now()-PXWAT>=110){PXWAT=Date.now();N.send(wa);return}if(PXQ.length<4){PXQ.push(wa);if(!PXTM)PXTM=setTimeout(pxPump,Math.max(15,112-(Date.now()-PXWAT)))}}catch(e){}};
+const _sk=skill;skill=function(i){const s0=P.sc?+P.sc[i]||0:0;_sk(i);if(on&&P.sc&&(+P.sc[i]||0)>s0+.2){const sp=(SP[P.cls|0]||[])[i]||{};const fd={left:Math.PI,right:0,up:-Math.PI/2,down:Math.PI/2}[P.dir||'down'];let b=null,bd=560;for(const e of E){if(!e.sync||e.dead>0)continue;const d=Math.hypot(e.x-P.x,e.y-P.y);if(d<bd){bd=d;b=e}}const wa={t:'wa',k:P.cls|0,a:b?Math.atan2(b.y-P.y,b.x-P.x):fd,ty:String(sp.t||'hit'),r:Math.round((sp.r||90)),hs:typeof hWalk=='function'?Math.round(hWalk()):54};if(sp.t==='zone'&&window.FXM&&FXM.lastZ&&Date.now()-FXM.lastZ.t<800){const z=FXM.lastZ;wa.si=i;wa.zx=z.x;wa.zy=z.y;wa.r=z.R;wa.zd=z.dur;wa.zp=z.pl;wa.zl=z.sl;wa.zvx=z.vx;wa.zvy=z.vy;wa.a=z.a}PXWAT=Date.now();N.send(wa)}};
+const _atk=atk;atk=function(auto){const c0=P.cd;_atk(auto);if(on&&!(c0>0)&&P.cd>0){let b=null,bd=560;for(const e of E){if(!e.sync||e.dead>0)continue;const d=Math.hypot(e.x-P.x,e.y-P.y);if(d<bd){bd=d;b=e}}const fd={left:Math.PI,right:0,up:-Math.PI/2,down:Math.PI/2}[P.dir||'down'];PXWAT=Date.now();N.send({t:'wa',k:P.cls|0,a:b?Math.atan2(b.y-P.y,b.x-P.x):fd})}};
 /* ===== COLISEO (v276): cliente de la arena. El servidor manda: tiempo, zona, vida igualada y premio. ===== */
 const AR={gm:0,spec:0,gl:[],pvn:0,on:0,st:'',left:0,r:0,cx:0,cy:0,al:0,tot:0,hp:1000,mhp:1000,out:0,pot:0,at:0,ask:0,ov:null};
 const arT=()=>DGL.find(d=>d.id=='co');
@@ -3935,4 +3940,72 @@ for(const b of['ban','nec','rap']){const p=PFS[b];if(!p)continue;
  p.pick=(n,ph,j)=>ph===1?(n===0?'intro':bag(L1,Math.floor((n-1)/5),5)[(n-1)%5]):(j===0?'oUlt':bag(L2,Math.floor((j-1)/4),9)[(j-1)%4]);
  p.begin=openTurn;p.eval=null;p.frame=null;p.hint=null;p.draw=null;p.open=1}
 A.open=1;window.MJOPEN={ost,openTurn};
+})();
+
+/* ===== v605 · LA ESTRELLA DE LAS OCHO SENDAS (cliente: botón, panel, maná y red) =====
+   Cualquier héroe de una party con otro miembro cerca puede invocarla; los demás se unen con el botón 🌟.
+   Cada héroe que aporta gasta MP sin parar (más nivel = más MP por segundo y más energía) y manda un latido por segundo; sin MP, el aporte se pausa.
+   Más clases distintas = más poder (la primera de cada clase vale 100 %, las repetidas casi nada). El invocador la lanza cuando quiere.
+   El servidor decide todo (energía, daño, zona, enfriamiento); este código solo pregunta, gasta MP y dibuja. */
+(function(){
+const N=window.SRNET;if(!N)return;
+const ES={s:null,sT:0,mine:0,paused:0,mc:.01,id:0,hb:0,mT:0,lastNo:0};
+const FX=()=>window.FXM&&FXM.ES;
+const me=()=>String(typeof UID!=='undefined'?UID:'');
+const act=()=>!!ES.s&&Date.now()-ES.sT<3000;
+const CN=['Mercader','Caballero','Mago','Arquero','Sanador','Monje','Druida','Guerrera'];
+const CC=['#ffd23a','#c8d4e4','#b46bff','#8be04a','#ff9ec7','#4db3ff','#2fcf7a','#ff6a3a'];
+const inDg=()=>{try{return typeof DG!=='undefined'&&DG&&DG.f}catch(e){return false}};
+const isInv=()=>!!ES.s&&String(ES.s.inv)===me();
+function party(s){if(!s)return false;if(s.pm===1||String(s.inv)===me())return true;try{return ppMembers().some(o=>String(o.u)===String(s.inv))}catch(e){return false}}
+function nearMember(){try{if(!PP.pid)return 0;return ppMembers().filter(o=>!o.dd&&!o.dg&&Math.hypot((o.x||0)-P.x,(o.y||0)-P.y)<=640).length}catch(e){return 0}}
+function onMsg(m){
+ const f=FX();
+ if(m.a==='s'){ES.s=m;ES.sT=Date.now();if(f)f.snap(m);if(ES.mine&&!(m.cl||[]).some(c=>String(c[0])===me())&&Date.now()-ES.mT>6000&&!ES.paused){/* el servidor no me cuenta (lejos/muerto) */}}
+ else if(m.a==='i'){try{toast('🌟 '+String(m.nm||'Un compañero').replace(/[<>&]/g,'')+' invoca la Estrella de las Ocho Sendas: pulsa 🌟 para aportar',6500)}catch(e){}}
+ else if(m.a==='ok'){ES.mine=1;ES.paused=0;ES.mc=+m.mc||.01;ES.id=m.id;ES.mT=Date.now();ES.hb=0;toast(m.w==='go'?'🌟 Canalizas la Estrella: tu MP se consume mientras aportas':'🌟 Te unes a la Estrella: tu MP se consume mientras aportas',4200)}
+ else if(m.a==='no'){toast('🌟 '+String(m.e||'No se pudo'),4800);ES.lastNo=Date.now()}
+ else if(m.a==='f'){if(f)f.fly(m);ES.s=null;if(ES.mine){ES.mine=0;toast('🌠 ¡La Estrella cae!',2600)}}
+ else if(m.a==='h'){if(f)f.hit(m);try{if(typeof vib==='function')vib([80,40,140])}catch(e){}}
+ else if(m.a==='z'){if(f)f.zones(m.z)}
+ else if(m.a==='e'){if(f)f.end(m.id);if(ES.id===m.id){ES.mine=0}ES.s=null;toast('🌟 La Estrella se disipa ('+String(m.why||'')+')',3200)}
+ else if(m.a==='inv'){toast('🌟 Ahora eres el invocador: tú decides cuándo lanzarla',4500)}
+ else if(m.a==='iv'){try{toast('🌟 '+String(m.nm||'').replace(/[<>&]/g,'')+' es ahora el invocador',3000)}catch(e){}}
+}
+function target(){let best=null,bc=-1;try{const A=(typeof alive==='function'?alive():E).filter(e=>e&&!(e.dead>0)&&Math.hypot(e.x-P.x,e.y-P.y)<760).slice(0,90);
+  for(const a of A){let c=0;for(const b of A)if(Math.hypot(a.x-b.x,a.y-b.y)<220)c++;if(c>bc){bc=c;best=a}}}catch(e){}
+ if(best)return{x:Math.round(best.x),y:Math.round(best.y)};const d={right:[1,0],left:[-1,0],up:[0,-1],down:[0,1]}[P.dir||'down']||[0,1];return{x:Math.round(P.x+d[0]*300),y:Math.round(P.y+d[1]*300)}}
+function press(){
+ if(!window.SRWI&&!1){}
+ if(act()&&party(ES.s)){if(isInv()&&ES.mine)return;if(!ES.mine){N.send({t:'wes',a:'join'});return}return}
+ if(Date.now()-ES.lastNo<800)return;N.send({t:'wes',a:'go'})}
+function fire(){if(!isInv())return;const t=target();N.send({t:'wes',a:'fire',x:t.x,y:t.y})}
+function leave(){if(isInv()){if(confirm('¿Cancelar la Estrella? Se pierde toda la energía acumulada.'))N.send({t:'wes',a:'cancel'});return}N.send({t:'wes',a:'leave'});ES.mine=0}
+function css(){if(document.getElementById('esCss'))return;const st=document.createElement('style');st.id='esCss';st.textContent='#esb{background:#2b1a05cc;border:2px solid #ffd23a;border-radius:12px;color:#fff;font-size:20px;min-width:42px;min-height:42px;cursor:pointer;animation:esbp 1.6s infinite}@keyframes esbp{0%,100%{box-shadow:0 0 4px #ffd23a}50%{box-shadow:0 0 16px #ffd23a}}#esh{position:fixed;left:50%;transform:translateX(-50%);top:84px;z-index:33;font:700 12px Georgia,serif;color:#fff;background:#1b1030ee;border:2px solid #ffd23a;border-radius:12px;padding:6px 10px;min-width:230px;max-width:92vw;text-align:center;display:none}#esh button{font:700 12px Georgia,serif;margin:4px 3px 0;padding:5px 10px;border-radius:8px;border:1px solid #ffd23a;background:#4a2f08;color:#fff;cursor:pointer}#esh .bar{height:8px;background:#0008;border-radius:4px;margin-top:4px;overflow:hidden}#esh .bar i{display:block;height:8px;background:linear-gradient(90deg,#ff7a22,#ffd23a,#fff)}#esh .dots{margin-top:4px;letter-spacing:3px;font-size:14px}';document.head.appendChild(st);}
+/* botón 🌟 junto al de PvP */
+function btn(){let b=document.getElementById('esb');
+ if(!b){const c=document.getElementById('rc')||document.getElementById('ctx');if(!c)return null;b=document.createElement('button');b.id='esb';b.hidden=true;b.setAttribute('aria-label','Invocar la Estrella de las Ocho Sendas');b.textContent='🌟';b.addEventListener('click',press);
+
+  const rw=document.querySelector('#rc .rrow'),mb=document.getElementById('mapb');if(rw&&mb)rw.insertBefore(b,mb);else c.appendChild(b)}
+ return b}
+function panel(){let h=document.getElementById('esh');if(!h){h=document.createElement('div');h.id='esh';document.body.appendChild(h);h.addEventListener('click',ev=>{const a=ev.target&&ev.target.getAttribute&&ev.target.getAttribute('data-es');if(a==='fire')fire();else if(a==='join')press();else if(a==='leave')leave()})}return h}
+function ui(){css();const b=btn(),h=panel(),ok=window.SRWI&&P&&P.chosen&&P.name&&P.hp>0&&!inDg()&&!(typeof modal!=='undefined'&&modal);
+ if(b){const show=ok&&!ES.mine&&((act()&&party(ES.s))||nearMember()>0);b.hidden=!show;if(show)b.title=act()?'Unirte a la Estrella de las Ocho Sendas':'Invocar la Estrella de las Ocho Sendas (party)'}
+ const s=ES.s;if(!ok||!s||!act()||!party(s)){h.style.display='none';return}
+ const P0=+s.P||0,pct=Math.round(P0*100),cls=[...new Set((s.cl||[]).map(c=>c[1]&7))],el=Math.max(0,+s.el||0),mt=+s.mt||300,tl=Math.max(0,mt-el),mm=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
+ let dots='';for(let i=0;i<8;i++)dots+='<span title="'+CN[i]+'" style="color:'+(cls.indexOf(i)>=0?CC[i]:'#7a7298')+'">●</span>';
+ const mine=(s.cl||[]).some(c=>String(c[0])===me()),inv=isInv();
+ let st=ES.mine?(ES.paused?'<span style="color:#ff8a8a">⏸ Sin MP: aporte en pausa</span>':mine?'<span style="color:#9bf5a0">✔ Aportas · −'+(ES.mc*100).toFixed(1)+'% MP/s</span>':'<span style="color:#ffd27a">… esperando que el servidor te cuente (¿lejos de la esfera?)</span>'):'<span style="color:#ffd27a">Pulsa Unirme para aportar</span>';
+ h.innerHTML='🌟 <b>Estrella de las Ocho Sendas</b> · '+(inv?'tú invocas':'invoca '+String(s.nm||'').replace(/[<>&]/g,''))+'<div class="bar"><i style="width:'+Math.min(100,pct/1.5)+'%"></i></div><div>Poder <b>'+pct+'%</b> · ⏱ '+mm(tl)+' · 🎭 '+(s.d||0)+'/8 sendas · 👥 '+(s.n||0)+'</div><div class="dots">'+dots+'</div><div>'+st+'</div><div>'+(inv&&ES.mine?'<button data-es="fire">🌠 Lanzar</button>':'')+(!ES.mine?'<button data-es="join">🌟 Unirme</button>':'')+(ES.mine?'<button data-es="leave">'+(inv?'✖ Cancelar':'Salir')+'</button>':'')+'</div>';
+ h.style.display='block'}
+let hbT=0;
+setInterval(()=>{ui();if(!ES.mine)return;
+ if(!act()&&Date.now()-ES.mT>8000){ES.mine=0;return}
+ const bad=P.hp<=0||inDg()||(typeof modal!=='undefined'&&modal);
+ const cost=ES.mc*P.mmp*.25;
+ if(bad){return}
+ if(ES.paused){if(P.mp>=cost*8){ES.paused=0}else return}
+ if(P.mp>=cost){P.mp-=cost;const n=Date.now();if(n-hbT>=900){hbT=n;N.send({t:'wes',a:'hb'})}}
+ else{ES.paused=1;toast('🌟 Sin MP: tu aporte se pausa (bebe una poción o espera)',3200)}},250);
+window.SRES={msg:onMsg,st:ES,press,fire,leave,ui};
 })();

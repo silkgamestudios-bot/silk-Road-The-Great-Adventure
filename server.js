@@ -92,12 +92,14 @@ const TR=require('./terr')(S,E);
 const SD=require('./seda')(S,E);
 const TB=require('./tablon')(S,E,{SO});   /* v398: Tablón de la Ruta (misiones globales «gana el primero») */
 const PY=require('./pay')(S,E,{PAY_ID});
+const KV=require('./karavan-token')(S,E,{PY});   /* v608: pago de gemas con el token KARAVAN (Solana). Apagado de fábrica: se enciende en Zona GM › ◎ Pagos KARAVAN */
+const KM=require('./karavan-market')(S,E,{KV,MK});   /* v609: Mercado KARAVAN jugador↔jugador, de wallet a wallet y sin custodia. Apagado de fábrica: se enciende en Zona GM › ◎ Mercado KARAVAN */
 const UM=require('./usdtmkt')(S,E,{PY,MK,CM});CM.setPY(PY);   /* v410: Mercado USDT con garantía vía Binance Pay (sin MetaMask) */
 const EMP=require('./empusa')(S,E);   /* v475: botín de Empusa */
 const CL=require('./caleta-srv')(S,E);   /* v596: LA CALETA AHOGADA (pueblo pesquero abandonado, Bodegas de 4 plantas, 500 cofres enterrados y las 6 misiones únicas de Marenka). Todo lo decide el servidor */
 const MJ=require('./minijefes')(S,E);   /* v433: MINI-JEFES (Banshee, Necromancer, Velociraptor): territorios, misiones, ofrendas, cola de arena y botín. Todo lo decide el servidor */
 const PE=require('./pets')(S,E);   /* v428: tienda de mascotas, Templo de habilidades, equipo de mascota y mercado de mascotas en gemas */
-const OPS=Object.assign({},ST.ops,MK.ops,GD.ops,SO.ops,TR.ops,SD.ops,AC.ops,CM.ops,TB.ops,PY.ops,UM.ops,PE.ops,MJ.ops,CL.ops);
+const OPS=Object.assign({},ST.ops,MK.ops,GD.ops,SO.ops,TR.ops,SD.ops,AC.ops,CM.ops,TB.ops,PY.ops,KV.ops,KM.ops,UM.ops,PE.ops,MJ.ops,CL.ops);
 /* Acceso anticipado: solo el master. */
 OPS['adm.lv']=(u,m)=>{if(!isMaster(u))return{e:'operación desconocida'};const n=String(m.who||'').trim().toLowerCase().slice(0,40),lv=Math.floor(+m.lv);if(!n)return{e:'Escribe el nombre del jugador'};if(!(lv>=1&&lv<=E.CFG.lvMax))return{e:'Nivel entre 1 y '+E.CFG.lvMax};
  let id=E.uidByName(n);if(!id)for(const k in (ECO.acc||{})){const q=ECO.acc[k];if(q&&[q.nm,q.pn].some(x=>x&&String(x).toLowerCase()===n)){id=k;break}}
@@ -254,7 +256,7 @@ function serveStatic(q,r){let p;try{p=decodeURIComponent(String(q.url||'/').spli
    h['content-range']='bytes '+a+'-'+e+'/'+L;h['content-length']=e-a+1;r.writeHead(206,h);r.end(q.method==='HEAD'?undefined:c.buf.subarray(a,e+1));return true}}
  const gz=c.gz&&/\bgzip\b/.test(q.headers['accept-encoding']||'');if(gz){h['content-encoding']='gzip';h.vary='Accept-Encoding'}
  const b=gz?c.gz:c.buf;h['content-length']=b.length;r.writeHead(200,h);r.end(q.method==='HEAD'?undefined:b);return true}
-const srv=http.createServer((q,r)=>{if(String(q.url||'').split('?')[0]==='/why'){/* v548: los celulares avisan por qué se recargaron o qué error tuvieron (se ve en /status) */if(q.method==='POST'){let b='';q.on('data',d=>{if(b.length<1500)b+=d});q.on('end',()=>{try{const ip=String(q.headers['x-forwarded-for']||q.socket.remoteAddress||'').split(',')[0].trim(),n=Date.now();WHYR[ip]=(WHYR[ip]||[]).filter(t=>n-t<6e4);if(WHYR[ip].length<6){WHYR[ip].push(n);WHY.push({t:n,b:b.slice(0,1200)});if(WHY.length>40)WHY.shift()}}catch(e){}r.writeHead(204,{'access-control-allow-origin':'*'});r.end()})}else{r.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-headers':'*'});r.end()}return}if(String(q.url||'').split('?')[0]==='/maint'){maintHttp(q,r);return}if(String(q.url||'').split('?')[0]==='/launch'){r.writeHead(200,{'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'});r.end(JSON.stringify({at:LAUNCH_AT,now:Date.now()}));return}if(serveStatic(q,r))return;r.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'});r.end(statusText())});
+const srv=http.createServer((q,r)=>{if(String(q.url||'').split('?')[0]==='/why'){/* v548: los celulares avisan por qué se recargaron o qué error tuvieron (se ve en /status) */if(q.method==='POST'){let b='';q.on('data',d=>{if(b.length<1500)b+=d});q.on('end',()=>{try{const ip=String(q.headers['x-forwarded-for']||q.socket.remoteAddress||'').split(',')[0].trim(),n=Date.now();WHYR[ip]=(WHYR[ip]||[]).filter(t=>n-t<6e4);if(WHYR[ip].length<6){WHYR[ip].push(n);WHY.push({t:n,b:b.slice(0,1200)});if(WHY.length>40)WHY.shift()}}catch(e){}r.writeHead(204,{'access-control-allow-origin':'*'});r.end()})}else{r.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-headers':'*'});r.end()}return}if(String(q.url||'').split('?')[0]==='/maint'){maintHttp(q,r);return}if(String(q.url||'').split('?')[0]==='/launch'){r.writeHead(200,{'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'});r.end(JSON.stringify({at:LAUNCH_AT,now:Date.now()}));return}if(String(q.url||'').startsWith('/kvm-pay/')){/* v610: Mercado KARAVAN · solicitud de transacción de Solana Pay (arma el pago doble SIN firmar; la firma la wallet del comprador) */try{KM.http(q,r)}catch(e){try{r.writeHead(500,{'content-type':'application/json','access-control-allow-origin':'*'});r.end('{"message":"Error del servidor"}')}catch(z){}}return}if(serveStatic(q,r))return;r.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'});r.end(statusText())});
 const wss=new WebSocketServer({server:srv,maxPayload:450000});
 const world=require('./world')(DB,log,{
  dirty:()=>{dirty=1},
@@ -389,3 +391,5 @@ setInterval(maintTick,1000);
 
 srv.listen(PORT,()=>console.log('Karavan Online server en puerto',PORT));
 try{PY.start()}catch(e){log('[pay] no arrancó: '+e)}
+try{KV.start()}catch(e){log('[kvt] no arrancó: '+e)}
+try{KM.start()}catch(e){log('[kvm] no arrancó: '+e)}

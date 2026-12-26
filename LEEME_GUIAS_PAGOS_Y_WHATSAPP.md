@@ -2,7 +2,7 @@
 
 Este archivo reúne las guías que antes eran archivos sueltos (PAGOS_AUTOMATICOS_BINANCE.md, USDT_MARKET_RULES.md, BNB_PAYMENTS_SETUP.md y WHATSAPP_SETUP.md) para respetar el tope de 99 archivos de la subida a GitHub. El contenido es el mismo.
 
-**Índice:** 1 · Cobro automático de gemas (Binance Pay) · 1b · Pagos con BTC (v590) · 2 · Mercado USDT con garantía · 3 · Preparación de pagos BNB · 4 · WhatsApp para recuperar cuentas · 5 · Si el juego va lento o el Mercado dice «No se pudo cargar» (v591) (al final).
+**Índice:** 1 · Cobro automático de gemas (Binance Pay) · 1b · Pagos con BTC (v590) · 1c · Pagos con KARAVAN (v608) · 1d · Mercado KARAVAN entre jugadores con comisión y QR (v610) · 2 · Mercado USDT con garantía · 3 · Preparación de pagos BNB · 4 · WhatsApp para recuperar cuentas · 5 · Si el juego va lento o el Mercado dice «No se pudo cargar» (v591) (al final).
 
 ---
 
@@ -77,6 +77,96 @@ Al arrancar, el log de Render dice `[pay] pagos automáticos ACTIVOS`. (v401: ap
 **Tesorería.** El BTC cobrado queda en tu cuenta de Binance (normalmente en Fondos). El panel muestra cuánto BTC has cobrado y cuánto vale hoy contra lo que valía al cobrarlo; cuándo venderlo es decisión tuya (esto no es asesoría financiera: el precio de BTC puede bajar).
 
 **Variables nuevas (opcionales).** `PAY_BTC_MIN` (paquete mínimo en USDT, 3). El resto (modo, bono %, minutos, control de caída) se cambia desde el panel GM.
+
+---
+
+## 1c · Pagos con KARAVAN (token SPL en Solana) (v608)
+
+**Qué es.** Otra forma de pagar las gemas: con el token **KARAVAN** desde una wallet de Solana (Phantom, Solflare…). El precio de cada paquete sigue en USDT, pero se cobra en KARAVAN al valor del momento. Viene **apagado de fábrica**: mientras esté apagado, el servidor **no hace ninguna llamada** a Solana ni al servicio de precios, y la pestaña no aparece.
+
+**Qué hace el servidor y qué NO.** Solo **lee** la cadena (`karavan-token.js`). No tiene llaves, no firma, no crea ni mueve tokens, no custodia nada: los KARAVAN llegan directo a tu wallet de tesorería. Crear el token, el pool de Meteora y los bloqueos es trabajo tuyo, fuera del código.
+
+**Cómo lo ve el jugador.** Tienda de gemas → Comprar → pestaña ◎ KARAVAN → elige un paquete → resumen con el monto EXACTO en KARAVAN (vale 60 s) → Confirmar → orden de 15 min con el monto, un botón «Abrir mi wallet y pagar» (Solana Pay) y, por si no abre, la cantidad y la dirección para copiar → el servidor ve el pago en la cadena y acredita las gemas solas, una sola vez.
+
+**Variables de Render → Environment** (ninguna es obligatoria mientras no lo enciendas):
+
+| Variable | Qué poner |
+|---|---|
+| `KVT_CLUSTER` | `devnet` (pruebas, sin dinero real; es el valor por defecto) o `mainnet-beta` (dinero real). |
+| `KVT_RPC_URL` | Dirección del servicio de Solana (Helius, QuickNode, Alchemy…). Para devnet sirve `https://api.devnet.solana.com`. Si lleva llave, es secreta: el panel GM solo muestra el servidor, nunca la URL completa. |
+| `KVT_MINT` | Dirección del token (mint). Debe ser un token SPL clásico (Token-2022 todavía no). |
+| `KVT_TREASURY` | Dirección de la wallet de tesorería que recibe los pagos. La cuenta de token se calcula sola. |
+| `KVT_COMMITMENT` | `finalized` (por defecto: más lento y más seguro) o `confirmed`. |
+| `KVT_PRICE_MODE` | `dexscreener` (por defecto: precio real del pool) o `fixed` (solo devnet, para pruebas). |
+| `KVT_FIXED_USD` | Precio fijo en dólares (solo con `fixed` y solo en devnet). Ejemplo: `0.0005`. |
+| `KVT_PRICE_URL` | Opcional: otro servicio de precios con el mismo formato que DexScreener. |
+
+**Probar en devnet, un paso a la vez**
+1. Crea (aparte) un token de prueba en devnet y una wallet de tesorería de prueba. En Render → Environment pon `KVT_CLUSTER=devnet`, `KVT_RPC_URL`, `KVT_MINT`, `KVT_TREASURY`, `KVT_PRICE_MODE=fixed` y `KVT_FIXED_USD=0.0005`. Guarda y haz **Manual Deploy**.
+2. Entra con tu cuenta master → Zona GM › Gemas › **◎ Pagos KARAVAN** → **Comprobar cadena**. Debe decir 🟢 y mostrar el mint, los decimales y el suministro. Si dice 🔴, lee el motivo.
+3. Pulsa **🟡 Solo yo**: solo tú verás la pestaña ◎ KARAVAN.
+4. Compra el paquete de 1 USDT con esa pestaña y paga con tu wallet de devnet. Las gemas deben llegar solas en menos de un minuto.
+5. Prueba también: pagar de más (se acredita y queda un aviso), pagar de menos (NO se acredita y va a «Pagos en KARAVAN por revisar») y dejar vencer una orden.
+6. Cuando todo salga bien en devnet y quieras ir a dinero real: crea el token real, el pool y los bloqueos (aparte), cambia las variables a mainnet (`KVT_CLUSTER=mainnet-beta`, `KVT_RPC_URL`, `KVT_MINT`, `KVT_TREASURY`), **borra** `KVT_PRICE_MODE=fixed` y `KVT_FIXED_USD`, haz Manual Deploy, repite la prueba con **un pago real pequeño en «Solo yo»** y solo entonces enciende **🟢 Todos**.
+
+**Qué protege el cobro.** Cotiza con el **menor** entre el precio actual y el promedio de 5 min; se niega si el pool tiene menos liquidez que el mínimo (1,000 USD de fábrica), si el precio da un salto brusco (15 % contra el promedio) o si todavía está calibrando (primeros 60 s de precios); si el precio cae más del control (5 %) entre la cotización y el pago, el pago va a revisión; topes por jugador (100 USDT) y en total (300 USDT) cada 24 h; una transacción se acredita una sola vez; todo lo raro (pago corto, tardío, anterior a la orden, ingreso sin orden, transacción ilegible) va a la lista de revisión. Todo se ajusta en el panel GM.
+
+**Pagos por revisar.** «💎 Acreditar» solo aparece si lo recibido alcanza el monto de la orden; «✔ Resuelto» saca el aviso de la lista (por ejemplo, después de devolver un sobrante a mano). Los ingresos sin orden y los sobrantes son solo informativos.
+
+**⚠️ Decimales y suministro (decídelo ANTES de crear el token; no se puede cambiar).** Solana guarda las cantidades como enteros de 64 bits (máximo ≈ 1.8 × 10¹⁹ unidades). Con **6 decimales** el suministro máximo posible es ≈ 18.4 billones de tokens (1.8 × 10¹³). Un suministro como el doble de Pepe (≈ 8.4 × 10¹⁴, unos 840 billones) necesita **4 decimales o menos**. Además, con un precio tan pequeño por token un paquete de 1 USDT serán cientos de millones de KARAVAN: la pantalla ya muestra los miles con comas.
+
+**Antes de dinero real.** Revoca la autoridad de acuñar y comprueba que el panel lo muestre ✅; usa una wallet de tesorería de uso exclusivo y **nunca pongas su frase secreta ni su clave en Render ni en el código**; empieza con topes bajos; no prometas ganancias a nadie y consulta con un abogado antes de lanzar o vender un token (esto no es asesoría financiera ni legal).
+
+---
+
+## 1d · Mercado KARAVAN entre jugadores (de wallet a wallet, con comisión del 3 %) y pagos con QR (v610)
+
+**Qué es.** El mercado de jugador a jugador pagado en KARAVAN y **sin custodia**. El comprador paga el precio publicado en **una sola transacción con dos pagos**: el **97 % directo a la wallet del vendedor** y el **3 % de comisión a tu tesorería** (`KVT_TREASURY`). O se hacen los dos pagos o ninguno. El servidor **no recibe, no guarda ni mueve ese dinero y no tiene llaves**: solo (1) guarda el *artículo* del juego en garantía (sale de la mochila del vendedor al publicar), (2) **prepara la transacción SIN firmar** y (3) **lee la cadena**; la transacción la revisa y la **firma la wallet del comprador**. Cuando el servidor ve los dos pagos, entrega el artículo, una sola vez. Se pueden vender objetos, mascotas, boletos y gemas. Viene **apagado de fábrica** (mientras esté apagado no hace ninguna llamada a Solana). Código nuevo: `karavan-market.js` y `karavan-txreq.js`; el resto son cambios chicos en `karavan-token.js`, `server.js` y `play.html`.
+
+**La comisión.** Por defecto **3 %** (la cambias en el panel, de 0 a 10 %). Se cobra **solo en las ventas entre jugadores de este Mercado** (no en gemas ni VIP). Sale del precio: el comprador paga lo publicado y el vendedor recibe el resto; **antes de publicar el vendedor ve cuánto recibirá** y el comprador ve el reparto antes de pagar. Cada orden guarda el porcentaje que había al comprar. Con **0 %** el pago vuelve a ser una transferencia simple (como en la v609) y sirve **cualquier wallet**.
+
+**Wallets que sirven.** Con comisión mayor que 0, la wallet del comprador debe aceptar la **«solicitud de transacción» de Solana Pay**: Phantom, Solflare y Backpack la aceptan. Si un jugador usa otra que no (algunas carteras de exchanges), no podrá pagar con comisión: que use Phantom o Solflare, o pon la comisión en 0. **Pruébalo con TU wallet en devnet antes de abrirlo.** Pagar «a mano» al vendedor (sin el botón ni el QR) **no entrega el artículo solo**, porque no lleva la comisión: aparece en «Pagos del Mercado por revisar» como «Pago directo al vendedor SIN la comisión del juego».
+
+**Variables de Render.** Las mismas del pago de gemas (1c): `KVT_CLUSTER`, `KVT_RPC_URL`, `KVT_MINT`, `KVT_TREASURY` y las de precio. **Una opcional nueva: `KVM_PUBLIC_URL`** (la dirección https de tu servidor, por ejemplo `https://silk-road-the-great-adventure.onrender.com`). En Render **no hace falta ponerla**: la plataforma da `RENDER_EXTERNAL_URL` sola y se usa esa. Sirve para el enlace de pago (`/kvm-pay/…`); si falta, el panel lo avisa en rojo y no se puede cobrar la comisión (con 0 % no hace falta).
+
+**Dónde está y cómo lo ve el jugador.** Mercado de la Seda → botón **◎ Mercado KARAVAN** (solo aparece si está encendido para ese jugador). Cuatro pestañas: 🛒 Comprar · 📢 Vender · 📥 Mi buzón · 👛 Mi wallet. Para publicar o comprar hace falta el 👑 Plan Jugador (ajustable). Mirar anuncios no lo exige.
+
+**Reglas de fábrica** (se cambian en **Zona GM › Gemas › ◎ Mercado KARAVAN**):
+
+| Ajuste | De fábrica | Para qué sirve |
+|---|---|---|
+| Modo | 🔴 Apagado | 🟡 «Solo yo y probadores» para probar · 🟢 «Todos» para abrirlo a los jugadores. |
+| Minutos para pagar | 15 (5 a 60) | Cuánto tiempo se reserva el artículo al comprador. |
+| Margen para pagos en camino | 5 min (0 a 30) | Tras vencer la orden, el artículo sigue guardado un rato por si el pago ya iba en camino. |
+| Espera de wallet nueva | 24 h (0 a 168) | Si un vendedor cambia su wallet, la nueva espera ese tiempo antes de poder cobrar anuncios nuevos. Protege si le roban la cuenta del juego. |
+| Exigir 👑 Plan Jugador | Sí | Para comerciar hace falta el VIP mensual (7 💎, pagado en KARAVAN): es el otro ingreso del Mercado además de la comisión. |
+| 💰 Comisión del Mercado | 3 % (0 a 10) | Porcentaje del precio que va a la tesorería, en KARAVAN. 0 = sin comisión (transferencia simple). |
+| Anuncios por jugador | 15 (1 a 50) | Tope de anuncios activos a la vez. |
+| 🧪 Probadores | ninguno | Nombres de personajes que también ven el mercado en modo 🟡 (máximo 10). Sirve para probar con una segunda cuenta sin abrirlo a todos. |
+
+Reglas fijas: precio mínimo 1 KARAVAN (la comisión se redondea hacia abajo, en la unidad más pequeña del token); una compra pendiente por jugador a la vez; quien deja vencer 3 órdenes seguidas sin pagar queda bloqueado 30 min; el anuncio guarda una *foto* de la wallet con la que se publicó (cambiarla después no redirige ventas ya publicadas). El enlace de pago de cada orden es único e imposible de adivinar, solo funciona mientras la orden espera el pago y tiene límite de intentos.
+
+**Qué pasa cuando algo sale raro.** Todo va a **«⚠️ Pagos del Mercado por revisar»** en el mismo panel, con la transacción, el comprador, el vendedor y el motivo: pago corto, **falta la comisión**, pago repetido, pago tardío con el artículo ya vendido, sobrante, pago directo sin comisión, etc. **«📦 Entregar al comprador»** solo aparece cuando el vendedor ya cobró su parte y el artículo sigue en garantía (la comisión que falte la decides tú); **«✔ Resuelto»** saca el aviso. Como el dinero va directo al vendedor, **el juego no puede devolver pagos**: si hay que compensar a alguien, se arregla entre las partes (tú ves los datos para ayudar).
+
+**Probar en devnet, un paso a la vez** (necesitas dos cuentas del juego, una vendedora y una compradora, y una wallet con SOL de devnet y tokens de prueba del mint)
+1. Deja puestas las variables de la prueba de 1c (`KVT_CLUSTER=devnet`, `KVT_RPC_URL`, `KVT_MINT`, `KVT_TREASURY`, `KVT_PRICE_MODE=fixed`, `KVT_FIXED_USD`). Sube v610 y haz **Manual Deploy**.
+2. Zona GM › Gemas › **◎ Mercado KARAVAN** → **🟡 Solo yo y probadores**. Debe decir «🟢 Cadena comprobada», «🧪 DEVNET» y «🟢 Dirección pública del servidor».
+3. En **🧪 Probadores** escribe el nombre del personaje de tu segunda cuenta y pulsa **💾 Guardar**. Para la prueba pon «¿Exigir 👑 Plan Jugador?» en **0** (o dale VIP a las dos cuentas) y vuelve a guardar. Deja la comisión en **3**.
+4. **Cuenta vendedora:** Mercado de la Seda → ◎ Mercado KARAVAN → **Mi wallet** → pega una wallet de devnet (dos veces) → **Vender** → escribe un precio de, por ejemplo, 100 y comprueba que dice «Recibirás 97 KARAVAN» → publica.
+5. **Cuenta compradora:** **Comprar** → elige el anuncio → mira el reparto (97 al vendedor + 3 a la tesorería) → **Abrir mi wallet y pagar** (o escanea el **QR** con el celular). Tu wallet debe mostrar la transacción; **revisa que los montos coincidan** y fírmala.
+6. En menos de un minuto el objeto debe llegar solo a la compradora, la vendedora debe ver el aviso en **Mi buzón**, y en el explorador (Solscan, cluster devnet) debes ver **una sola transacción** con 97 al vendedor y 3 a la tesorería. El panel del GM suma la comisión en «Estado».
+7. Prueba también: pagar a mano sin usar el botón (NO entrega y queda en «Pagos del Mercado por revisar»), dejar vencer una orden (el anuncio vuelve a estar libre), **retirar** un anuncio (el objeto vuelve a la mochila) y poner la comisión en **0** (el pago pasa a ser una transferencia simple).
+8. Cuando todo salga bien y quieras dinero real: igual que en 1c (token real, pool y bloqueos aparte; variables de mainnet; borra las de precio fijo; Manual Deploy). Repite el recorrido con **un pago real pequeño en «Solo yo y probadores»** y solo entonces enciende **🟢 Todos**.
+
+**Pagos con QR.** La pantalla de pago de gemas (1c) y la de compra del Mercado muestran un **código QR** (en la compra con comisión es el enlace de la solicitud de transacción; en gemas, el enlace normal de Solana Pay sin el texto del mensaje, para que se lea fácil). Sirve para quien juega en la computadora y paga con la wallet del celular. El QR se dibuja en el navegador con la librería `qrcode-generator` (licencia MIT, incluida en `play.html` con su aviso de licencia): no se llama a ningún servicio externo.
+
+**⚠️ Advertencias**
+- **Cambio importante respecto a la v608/v609:** ahora el servidor **arma una transacción sin firmar** (nunca la firma ni tiene llaves). Sigue sin poder mover dinero, pero ya no es «solo lectura». La tesorería (`KVT_TREASURY`) debe ser una wallet **tuya**, cuya llave **nunca** va en Render ni en el código.
+- **Prueba con tu wallet real en devnet** antes de abrir al público: es la parte que no se puede comprobar sin una wallet de verdad (el código se probó contra la librería oficial de Solana y con una red simulada, pero no contra la red real).
+- **Una wallet mal escrita pierde el dinero** (las transferencias no se deshacen). El juego pide pegar la dirección dos veces, rechaza direcciones que no son una wallet normal (cuentas de token, programas) y pide confirmar si la wallet nunca tuvo movimientos. Aun así, avisa a tus jugadores que revisen las primeras y últimas letras.
+- **El comprador paga la pequeña tarifa de red de Solana** y, si el vendedor o la tesorería nunca han tenido ese token, también la renta de crear su cuenta de token (unos 0.002 SOL, una sola vez). Avísalo a tus jugadores: necesitan un poco de SOL.
+- Las reglas de decimales, token clásico y revocar la autoridad de acuñar son las de 1c.
+- Esto no es asesoría financiera ni legal: cobrar una comisión en un token puede tener implicaciones legales y de impuestos según el país. Consulta con un abogado y un contador antes de lanzar o vender un token y no prometas ganancias a nadie.
 
 ---
 

@@ -1,0 +1,21 @@
+{
+  "name": "KARAVAN",
+  "symbol": "KARAVAN",
+  "description": "Utility token of Karavan Online, a browser MMORPG. Used for premium payments and the player Market.",
+  "image": "https://karavanonline.com/kv-token-512.png",
+  "external_url": "https://karavanonline.com",
+  "extensions": {
+    "website": "https://karavanonline.com",
+    "twitter": "https://x.com/SilkGameStudio"
+  },
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://karavanonline.com/kv-token-512.png",
+        "type": "image/png"
+      }
+    ]
+  },
+  "attributes": []
+}

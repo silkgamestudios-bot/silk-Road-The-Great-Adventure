@@ -201,6 +201,9 @@ const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 /* v404: sitio Karavan Online (kv.css, kv.js, wiki-items.js) · se quitaron los archivos del sitio viejo (site*.js/css, art.js) */
 const RAIZ=new Set(['index.html','play.html','privacidad.html','terminos.html','wiki.html','wiki-data.json','wiki-data.js','wiki-lore.js','wiki-items.js','wiki.js','kv.js','kv.css','sw.js','config.js','claude-shim.js','heroes.js','world-client.js','catalog.js','manifest.webmanifest','mapa2.js','escenarios.js','astillero.js','celest.js','caleta.js','caleta-geo.js','fx598.js','app.html']);
 const TXT=new Set(['.html','.js','.css','.json','.webmanifest','.svg','.txt']);
+/* v614: logo (kv-token-512.png) y JSON de metadatos (/token/karavan.json) del token KARAVAN. Son públicos y de solo lectura: llevan CORS abierto para que el panel local de creación del token (http://localhost) y las wallets/exploradores puedan leerlos.
+   /token/karavan.json se entrega desde karavan-token.json en la RAÍZ del repo (a prueba de subida plana a GitHub); si existe public/token/karavan.json, manda ese. Solo estas 2 rutas llevan CORS: el resto del sitio queda igual. */
+const TOKEN_PUB=/^\/(token\/karavan\.json|kv-token-512\.png)$/;
 /* v237: diagnóstico en /status: versión del cliente, si los datos están en un disco permanente, cuántos usuarios y personajes hay y cuántos arranques lleva esta carpeta de datos */
 function diskInfo(){const DD=process.env.DATA_DIR||'';let sep=false,mnt=false;try{if(DD){sep=fs.statSync(DD).dev!==fs.statSync(__dirname).dev;try{const R=path.resolve(DD);mnt=fs.readFileSync('/proc/mounts','utf8').split('\n').some(l=>{const q=l.split(' ')[1];return q&&path.resolve(q.replace(/\\040/g,' '))===R})}catch(e){}}}catch(e){}return{set:!!DD,dir:DD||'(sin DATA_DIR)',perm:sep||mnt}}
 function statusText(){const di=diskInfo(),nu=Object.keys(USR).length;let ns=0;try{ns=fs.readdirSync(SAVEDIR).filter(f=>/\.json$/.test(f)).length}catch(e){}
@@ -241,15 +244,18 @@ function appRoute(p,q,r){
   h['content-length']=e-s+1;r.writeHead(code,h);r.end(q.method==='HEAD'?undefined:a.buf.subarray(s,e+1));return true}
  return false}
 function serveStatic(q,r){let p;try{p=decodeURIComponent(String(q.url||'/').split('?')[0])}catch(e){return false}
+ if(q.method==='OPTIONS'&&TOKEN_PUB.test(p)){r.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET, HEAD, OPTIONS','access-control-allow-headers':'*','access-control-max-age':'86400'});r.end();return true}   /* v614 */
  if(p==='/status'||p==='/health'||(q.method!=='GET'&&q.method!=='HEAD'))return false;if(appRoute(p,q,r))return true;if(p.endsWith('/'))p+='index.html';
  let f=path.normalize(path.join(PUB,p));if(f.indexOf(PUB+path.sep)!==0)return false;
  if(!FC[f]&&!fs.existsSync(f)){const b=p.slice(1);if(RAIZ.has(b)||/^[\w.-]+\.(png|jpg|jpeg|webp|woff2|ico)$/i.test(b))f=path.join(__dirname,b);
   /* v567: los .mp3 se subieron a GitHub sueltos en la raíz y la página los pide en /audio/ (daba 404 y la música no sonaba): se sirve el que exista, en audio/ o en la raíz */
   else if(/^(audio\/)?[\w-]+\.mp3$/.test(b)){const n=b.replace(/^audio\//,''),g=[path.join(PUB,'audio',n),path.join(PUB,n),path.join(__dirname,'audio',n),path.join(__dirname,n)].find(x=>fs.existsSync(x));if(!g)return false;f=g}
+  else if(p==='/token/karavan.json')f=path.join(__dirname,'karavan-token.json');   /* v614 */
   else return false}   /* respaldo: si no hay carpeta public/, sirve el cliente suelto en la raíz (solo archivos del juego, nunca los del servidor) */
  let c=FC[f];if(!c){let st;try{st=fs.statSync(f)}catch(e){return false}if(!st.isFile())return false;const buf=fs.readFileSync(f),ext=path.extname(f).toLowerCase();
   c=FC[f]={buf,gz:TXT.has(ext)&&buf.length>1400?zlib.gzipSync(buf,{level:9}):null,type:MIME[ext]||'application/octet-stream',etag:'"'+crypto.createHash('md5').update(buf).digest('hex').slice(0,16)+'"',ext}}
  const h={'content-type':c.type,etag:c.etag,'cache-control':(TXT.has(c.ext)||p==='/sw.js')?'no-cache':'public, max-age=86400','x-content-type-options':'nosniff','accept-ranges':'bytes'};
+ if(TOKEN_PUB.test(p)){h['access-control-allow-origin']='*';h['cross-origin-resource-policy']='cross-origin';if(p==='/token/karavan.json')h['content-type']='application/json'}   /* v614 */
  if(q.headers['if-none-match']===c.etag){r.writeHead(304,h);r.end();return true}
  /* v404: peticiones por rango (audio/video). iOS Safari las exige: sin 206 la música del sitio no suena en iPhone. */
  {const rm=!TXT.has(c.ext)&&/^bytes=(\d*)-(\d*)$/.exec(q.headers.range||'');

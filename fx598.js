@@ -1512,7 +1512,7 @@ PXK.link=function(o,x,y,T0,part){const age=T0-o.t0,k=cl(age/o.dur,0,1),c=o.col||
 
 /* ═════════ INSTINTOS DE MASCOTA · LÓGICA (v603) ═════════
    Cada mascota compañera (Perro, Lobo, Halcón, Búho) tiene 3 instintos que se desbloquean por el NIVEL DE LA MASCOTA (30 · 90 · 160) y se activan solos
-   en combate (con el modo ⚔️ «la mascota ataca»). No se guardan: salen del tipo y del nivel, así el servidor no tiene nada que corregir.
+   en combate cuando el jugador da la 📣 Orden (v613). No se guardan: salen del tipo y del nivel, así el servidor no tiene nada que corregir.
    Afinidad: cada mascota se lleva mejor con ciertos héroes (★★ aliado · ★★★ vínculo): más daño y vida y instintos más rápidos y fuertes. */
 const PXA=[];
 const PXB={dm:0,dv:1,sp:0,sv:1,df:0,dfv:1};window.PXB=PXB;
@@ -1538,7 +1538,7 @@ function pxSafe(){try{return!!(cityAt(P)||coSafe(P)||(typeof INT!='undefined'&&I
 function pxEligible(e){return e&&!(e.dead>0)&&!e.hide&&!e.pvg&&!e.guard&&!e.wild}
 function pxScan(T0){if(T0<PXS.scan)return;PXS.scan=T0+.2;const L=[];try{for(const e of NR){if(!pxEligible(e))continue;if(Math.abs(e.x-P.x)>560||Math.abs(e.y-P.y)>560)continue;L.push(e)}}catch(x){}PXS.foes=L}
 function pxNear(x,y,R,max){const o=[];for(const e of PXS.foes){if(e.dead>0)continue;const d=Math.hypot(e.x-x,e.y-y);if(d<=R)o.push([d,e])}o.sort((a,b)=>a[0]-b[0]);return(max?o.slice(0,max):o).map(q=>q[1])}
-function pxDmg(e,m){try{const C=petC();if(!C||!e||e.dead>0)return 0;const dm=Math.max(1,Math.round(patk(C)*m)),old=HK;HK='p';try{hitE(e,dm)}finally{HK=old}return dm}catch(x){return 0}}
+function pxDmg(e,m){try{const C=petC();if(!C||!e||e.dead>0)return 0;let dm=Math.max(1,Math.round(patk(C)*m));try{const cp=Math.max(1,Math.round(dmg()*(typeof PSKC!='undefined'?PSKC:1)));if(dm>cp)dm=cp}catch(x){}const old=HK;HK='p';try{hitE(e,dm)}finally{HK=old}return dm}catch(x){return 0}}
 function pxAdd(o){o.t0=clk();o.seed=o.seed||((Math.random()*1e9)|0);o.x=o.x==null?P.x:o.x;o.y=o.y==null?P.y:o.y;if(PXA.length>=16){let i=PXA.findIndex(q=>!q.own);if(i<0)i=0;PXA.splice(i,1)}PXA.push(o);return o}
 function pxEv(o,t,f){(o.ev||(o.ev=[])).push({t,f,d:0})}
 function pxShake(n){try{if(typeof SHK!='undefined')SHK=Math.max(SHK,n)}catch(e){}}
@@ -1557,7 +1557,7 @@ const INST={
 dog:[
  {id:'dash',n:'Embestida del guardián',ic:'🐕',ul:30,cd:14,en:6,sfx:'s_quake',
   d:'Se lanza contra el enemigo más cercano (hasta 260 px) y lo embiste: ×2,2 de su daño, y ×1,1 a los que estén pegados (hasta 3). Recarga 14 s.',
-  test:c=>{const e=pxNear(c.hx,c.hy,260,1)[0];if(!e)return null;const d=Math.hypot(e.x-c.px,e.y-c.py);if(d<26||d>340)return null;const q=pxBlkClip(c.gx,c.gy,e.x,e.y);if(Math.hypot(q[0]-e.x,q[1]-e.y)>45)return null;/* una pared le corta el camino: no se lanza */return{e,tx:e.x,ty:e.y}},
+  test:c=>{const L=pxNear(c.hx,c.hy,260,8);if(!L.length)return null;let e=null;for(const z of L){if(Math.hypot(z.x-c.px,z.y-c.py)>=26){e=z;break}}if(!e)e=L[0];/* v613c2: con la horda pegada embiste igual (antes se negaba si el más cercano ya estaba a <26 px) */const d=Math.hypot(e.x-c.px,e.y-c.py);if(d>340)return null;const q=pxBlkClip(c.gx,c.gy,e.x,e.y);if(Math.hypot(q[0]-e.x,q[1]-e.y)>45)return null;/* una pared le corta el camino: no se lanza */return{e,tx:e.x,ty:e.y}},
   go:(c,t)=>{const dx=t.tx-c.gx,dy=t.ty-c.gy,dl=Math.hypot(dx,dy)||1,ex=t.tx-dx/dl*20,ey=t.ty-dy/dl*20,en=pxBlkClip(c.gx,c.gy,ex,ey);
    const o=pxAdd({k:'dash',x:c.gx,y:c.gy,x1:en[0],y1:en[1],T:.28,dur:1.2,sp:c.sp,own:c.own});
    pxEv(o,.28,()=>{spark(en[0],en[1]+6,['#e8d8b0','#d6b88a','#fff4c8'],16,120,60,.6,3,50);pxDecal('paw',en[0],en[1]+4,48,9,.65);pxDecal('crack',en[0],en[1]+4,30,8,.45)});
@@ -1636,18 +1636,26 @@ function pxFire(i,C0,t,c){const tp=C0.t,def=INST[tp][i];def.go(c,t);const T0=c.T
 function pxAI(dt,T0){
  try{const C0=petC();if(!C0||C0.hp<=0||!PD.on||C0.t==='trex'||!INST[C0.t]||!(P.hp>0))return;
   if(PXS.pet!==C0.id&&PXS.pet!==C0){PXS.pet=C0.id||C0;PXS.cd=[0,0,0]}
-  if(PXS.off||!PETMODE||(C0.rt>0)||(C0.ill>Date.now())||(C0.fd!=null&&C0.fd<=0)||pxSafe()||T0<PXS.gcd||PXS.mv)return;
+  if(PXS.off||!PETMODE||!window.PXAUTO||(C0.rt>0)||(C0.ill>Date.now())||(C0.fd!=null&&C0.fd<=0)||pxSafe()||T0<PXS.gcd||PXS.mv)return;
   const lv=C0.lv|0,L=INST[C0.t];pxScan(T0);if(!PXS.foes.length)return;
   const c=pxCtx(true,C0);
   for(let i=0;i<3;i++){const d=L[i];if(lv<d.ul||T0<PXS.cd[i]||C0.en<d.en+2)continue;const t=d.test(c);if(t){pxFire(i,C0,t,c);return}}
  }catch(e){if(!window.__pxai){window.__pxai=1;console.log('instintos',e)}}}
+/* v613c · 📣 ORDEN: el jugador lanza el instinto que toque (los situacionales primero: 3.º, 2.º, 1.º; con la vida baja, los de defensa/curación primero). Devuelve 1 si lanzó uno, 0 si ninguno está listo, -1 si la mascota no tiene instintos. */
+function pxOrder(){try{const C0=petC();if(!C0||C0.hp<=0||!PD.on||C0.t==='trex'||!INST[C0.t]||!(P.hp>0))return -1;
+  if(PXS.pet!==C0.id&&PXS.pet!==C0){PXS.pet=C0.id||C0;PXS.cd=[0,0,0]}
+  const lv=C0.lv|0,L=INST[C0.t];if(lv<L[0].ul)return -1;const T0=clk();if(PXS.off||T0<PXS.gcd||PXS.mv)return 0;
+  pxScan(T0);PXS.scan=0;pxScan(T0);if(!PXS.foes.length)return 0;const c=pxCtx(true,C0);
+  let ord=[2,1,0];if(P.hp<P.mhp*.5)ord.sort((a,b)=>((L[b].id==='shield'||L[b].id==='song')?1:0)-((L[a].id==='shield'||L[a].id==='song')?1:0));
+  for(const i of ord){const d=L[i];if(lv<d.ul||T0<PXS.cd[i]||C0.en<d.en+2)continue;const t=d.test(c);if(t){pxFire(i,C0,t,c);return 1}}
+  return 0}catch(e){return 0}}
 /* para pruebas: dispara el instinto i ya (con la misma ruta que el automático); devuelve 1 si lo disparó */
 function pxForce(i,o){try{const C0=petC();if(!C0||!INST[C0.t])return 0;const T0=clk();pxScan(T0);PXS.scan=0;pxScan(T0);const c=pxCtx(true,C0),d=INST[C0.t][i];let t=d.test(c);if(!t&&o&&o.any){const e=pxNear(P.x,P.y,500,1)[0];if(e)t={e,tx:e.x,ty:e.y,ang:Math.atan2(e.y-c.py,e.x-c.px)}}if(!t)t={};if(t.tx==null){t.tx=P.x+60;t.ty=P.y}PXS.mv=null;pxFire(i,C0,t,c);return 1}catch(e){console.log('force',e);return 0}}
 
 /* ───────── ciclo ───────── */
 function pxTick(dt){
  const T0=clk();
- try{const C0=petC();if(C0&&INST[C0.t]){const id=C0.id||C0,lv=C0.lv|0;if(PXS.lvP===id&&PXS.lvN<lv){for(const d of INST[C0.t])if(d.ul>PXS.lvN&&d.ul<=lv)toast('🐾 ¡'+C0.nm+' aprendió el instinto «'+d.n+'»! Se activa solo en combate',5200)}PXS.lvP=id;PXS.lvN=lv}else{PXS.lvP=null}}catch(e){}
+ try{const C0=petC();if(C0&&INST[C0.t]){const id=C0.id||C0,lv=C0.lv|0;if(PXS.lvP===id&&PXS.lvN<lv){for(const d of INST[C0.t])if(d.ul>PXS.lvN&&d.ul<=lv)toast('🐾 ¡'+C0.nm+' aprendió el instinto «'+d.n+'»! Úsalo con el botón 📣 Orden',5200)}PXS.lvP=id;PXS.lvN=lv}else{PXS.lvP=null}}catch(e){}
  for(const k of['dm','sp','df'])if(PXB[k]>0){PXB[k]-=dt;if(PXB[k]<=0){PXB[k]=0;PXB[k==='dm'?'dv':k==='sp'?'sv':'dfv']=1}}
  /* movimiento de la mascota en una embestida o un salto */
  const M=PXS.mv;if(M){const u=(T0-M.t0)/M.T;try{if(u>=1){PD.x=M.x1;PD.y=M.y1;PD.jz=0;PXS.mv=null}else{const e=u<.5?2*u*u:1-2*(1-u)*(1-u);PD.x=M.x0+(M.x1-M.x0)*e;PD.y=M.y0+(M.y1-M.y0)*e;PD.jz=M.h?M.h*4*u*(1-u):0;PD.fl=M.x1>M.x0;PD.mvg=1;PD.ph=(PD.ph||0)+dt*24}}catch(x){PXS.mv=null}}
@@ -1690,7 +1698,7 @@ function pxRemote(a){try{const u=String(a[0]),ang=+a[2]||0,x=+a[3],y=+a[4],r=a[7
   const fly=petFly(tp),px=x-26,py=y+(fly?-6:18),d=dq*12,t={tx:x+Math.cos(ang)*d,ty:y+Math.sin(ang)*d,ang:ang,e:null},amp=1;
   const c={own:false,C0:null,tp,aff:1,amp,T0:clk(),hx:x,hy:y,px,py,gx:px,gy:py,sp:pxSp(tp),foes:[]};INST[tp][i].go(c,t)}catch(e){}}
 
-const PX={INST,AFF,AFP,CLSN,CLSC,TPS,aff:pxAff,mul:pxMul,amp:pxAmp,cdm:pxCdm,B:PXB,S:PXS,A:PXA,force:pxForce,tick:pxTick,draw:pxDraw,clear:pxClear,remote:pxRemote,K:PXK,
+const PX={INST,AFF,AFP,CLSN,CLSC,TPS,aff:pxAff,mul:pxMul,amp:pxAmp,cdm:pxCdm,B:PXB,S:PXS,A:PXA,force:pxForce,order:pxOrder,tick:pxTick,draw:pxDraw,clear:pxClear,remote:pxRemote,K:PXK,
  cd:i=>Math.max(0,PXS.cd[i]-clk()),add:pxAdd,ctx:pxCtx,ai:pxAI,scan:pxScan,safe:pxSafe};
 /* ═════════ v604 · DIBUJOS DE LOS COMBOS · herramientas, «sabores» de cada elemento y dibujos genéricos ═════════
    Todo se dibuja SIN estado (solo según el reloj y la semilla de cada reacción): se ve igual en todos los celulares y no gasta memoria. */

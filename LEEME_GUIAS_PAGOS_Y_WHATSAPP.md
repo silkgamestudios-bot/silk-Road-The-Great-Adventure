@@ -231,6 +231,27 @@ Además: **una wallet de cobro = una cuenta** (la wallet que una cuenta deja que
 
 **Qué NO hace.** No cambia precios, no activa el token (la creación sigue **en pausa** hasta que tú digas «sigamos con el token») y no es asesoría financiera ni legal: para vender oro o KARAVAN por dinero real conviene que revises con un abogado o contador las reglas de tu país (impuestos y términos de las tiendas de apps).
 
+## 1g · Logo y datos públicos del token KARAVAN, y suministro y carteras en la wiki (v614)
+
+**Qué es.** La preparación para crear el token. El token lo crea el panel local «Token Factory» (en tu computadora, con Claude Duet; tú firmas todo en Phantom y el juego nunca toca tus llaves). El panel exige que el logo y el JSON de datos del token estén **ya publicados** en karavanonline.com, porque la dirección del JSON queda grabada en el token para siempre. Manual Deploy: **SÍ** (`server.js`); el relay **NO**.
+
+**1. Dos archivos públicos nuevos (van en la raíz del repo, así que sobreviven a una subida «plana» a GitHub):**
+
+| Archivo del repo | Dirección pública | Tipo |
+|---|---|---|
+| `kv-token-512.png` | `https://karavanonline.com/kv-token-512.png` | `image/png` (512×512) |
+| `karavan-token.json` | `https://karavanonline.com/token/karavan.json` | `application/json` |
+
+El servidor (`serveStatic`) entrega **solo esas 2 rutas** con `Access-Control-Allow-Origin: *` (más `Cross-Origin-Resource-Policy: cross-origin` y respuesta a `OPTIONS`) para que la página local del panel, que corre en otro origen, pueda leerlas. El resto del sitio queda igual. Si algún día subes `public/token/karavan.json`, manda ese archivo. Si el archivo falta, la ruta cae en el texto «Karavan Online server OK» (así se nota).
+
+**2. Cómo comprobar (en una ventana privada).** Abre las dos direcciones: tienes que ver el logo y el texto del JSON con `"name": "KARAVAN"`. Si ves «Karavan Online server OK», el archivo no está subido o falta el **Manual Deploy**.
+
+**3. Cuidado.** La dirección del JSON **no se puede cambiar** una vez creado el token: no cambies el nombre del archivo ni la ruta. El contenido sí se puede editar (las wallets lo leen de ahí y pueden tardar horas en actualizarse por la caché), pero lo que pongas es lo que verá el público: cámbialo con cuidado y anúncialo. Por ahora el equipo conserva el permiso de actualizar nombre, símbolo y logo del token (no permite crear tokens ni tocar saldos); si algún día se renuncia a él, se anuncia en la wiki.
+
+**4. Wiki.** «Reparto, bloqueos y tesorería» publica la cifra decidida del suministro (841.380.000.000.000 KARAVAN con 4 decimales), las cantidades exactas del reparto 60/20/20, los datos del token, las 4 carteras oficiales (creador, eventos y marketing, equipo y tesorería) y el estado (token y bloqueos: **pendientes**). La prueba `wiki_kv614.py` comprueba la aritmética del reparto, que las 4 direcciones son direcciones de Solana válidas y que coinciden con las que recibió Duet. Cuando el token exista, la wiki, la portada y esta guía se actualizan con la **dirección oficial** (y los estados «Pendiente» pasan a «Decidido»).
+
+**Qué NO hace.** No crea el token (eso lo hace el panel con tus firmas), no enciende los pagos con KARAVAN, no cambia precios y no es asesoría financiera ni legal.
+
 ---
 
 ## 2 · Mercado USDT con garantía

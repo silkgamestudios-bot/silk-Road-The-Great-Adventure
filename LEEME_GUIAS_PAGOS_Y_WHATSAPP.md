@@ -289,6 +289,22 @@ El servidor (`serveStatic`) entrega **solo esas 2 rutas** con `Access-Control-Al
 
 **Qué NO hace.** No cambia el combate, las madrigueras, la historia ni la creación del oro y el botín (Etapa B). No mueve dinero ni toca llaves.
 
+## 1j · Jefes del norte con su dibujo y su nivel, eventos de febrero sin cruces y portada que no se queda sin imágenes (v617)
+
+**Qué es.** Todo es de **cliente** (la pantalla): **no cambia nada del servidor**, así que Manual Deploy **NO** para estos cambios; el relay **NO**. **Ojo:** este zip es acumulado y también trae el cambio de servidor de la v616 (`karavan-market.js`): si todavía no hiciste el Manual Deploy de la v616, hazlo con este zip.
+
+**1. Los 8 jefes de Hrímland con su dibujo, su tamaño y su nivel (cliente).** Antes los 8 llevaban el dibujo de los colosos de Sericia y un tamaño chico y fijo (Fenrir parecía una llama, Hel una sombra con patas y Ragnarök el Faraón). Ahora cada uno tiene el suyo, más grande (de 128 a 144 px; Ragnarök, 192 px) y con su nombre y nivel encima. El nivel que despierta a cada uno es: **Hrimthurs 300 · Fenrir 340 · Rey Draugr 380 · Surt 420 · Níðhöggr 470 · Hel 520 · Jörmungandr 570 · Ragnarök 620** (antes heredaban 110 a 445). La vida, el daño, el botín, las guaridas y la pelea de Ragnarök **no cambian**. **Ojo:** un jugador de menos de nivel 300 ya no despierta a Hrimthurs. Surt usa por ahora un troll teñido de rojo y ámbar y el dibujo de Ragnarök es provisional: si quieres otros, lo cambiamos.
+
+**2. Eventos de febrero de 2027 sin cruces (cliente).** Cuando dos eventos coinciden, la pantalla podía mostrar uno y el servidor aplicar otro. Pasaba, por ejemplo, del **10 al 15 de febrero de 2027**, cuando coinciden el Año Nuevo Lunar y Amor y Amistad. Ahora la pantalla escoge igual que el servidor (el Año Nuevo Lunar cede ante los demás). Lo comprobé hora por hora desde dic 2026 hasta 2030: **0 horas distintas**.
+
+**3. Pantalla «Jefes de área» con el pago real (cliente).** Decía 150.000 de oro garantizado por jefe (× el número del jefe) y una bolsa de oro de 250k. El juego paga **30.000 × n de oro y 600 × n de XP** (Ragnarök: oro ×6 y XP ×5) y la bolsa de oro es de **15k**. Corregí **solo el texto**; el pago no cambió. Si preferías 150.000, eso es economía y va en la v618.
+
+**4. La portada ya no se queda sin imágenes (cliente, `sw.js`).** En tu Chrome, www.karavanonline.com salía sin logo, sin fondo y sin iconos, pero el enlace de Render sí los mostraba. El servidor estaba bien: la **memoria guardada de tu navegador para ese sitio estaba dañada** y el service worker no tenía defensa. Ahora, si esa memoria falla, el juego pide los archivos a internet, la borra solo y la vuelve a llenar. Lo probé con el mismo error real de Chrome: la v616 dejaba **0 de 17 imágenes**; la v617 carga **17 de 17**. Tu Chrome se arregla solo cuando abras el sitio después de subir la v617; si quieres adelantarlo: Chrome › candado junto a la dirección › Configuración del sitio › Borrar datos.
+
+**5. Wiki (cliente).** «Monstruos y jefes» trae la tabla de los jefes del norte con sus dibujos, los dragones del mes salen con su dibujo real, Eventos explica los cruces y Novedades tiene la v617.
+
+**Qué NO hace.** No cambia vida, daño ni botín de los jefes, ni el tamaño de los mini-jefes (Banshee, Nigromante y Velociraptor quedan para otra versión porque hay que probarlos peleando). No toca la economía. No mueve dinero ni toca llaves. **No lo probé en un Chromebook ni en un iPhone reales.**
+
 ---
 
 ## 2 · Mercado USDT con garantía

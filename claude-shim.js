@@ -8,10 +8,16 @@ let uid=null,tok=null,ses=LS.get('sr_ses'),idRes,idP=new Promise(r=>idRes=r),me=
 let LOC0=LS.get('silkroad_v1'),first0=1;   /* v237: copia del aparato tal como estaba al abrir la página, antes de que el juego (o el servidor) la modifique */
 if(!GATED){uid=LS.get('sr_uid');tok=LS.get('sr_tok');if(!uid){const r=()=>crypto.randomUUID().replace(/-/g,'');uid='p'+r().slice(0,20);tok=r();LS.set('sr_uid',uid);LS.set('sr_tok',tok)}idRes(uid)}
 let ws,q=[],subs={},rq={},sid=0,rid=0,ok=0,pendingPre=null;
+/* v616: diagnóstico de conexión. tries=intentos de abrir la conexión en vivo · fails=cierres seguidos sin haber recibido nada · opened=veces que llegó a abrir ·
+   code=último código de cierre · pr=resultado del sondeo HTTP (ok/bad/slow/no) · rep=avisos enviados al servidor · man=veces que se pulsó Reintentar */
+const CX={t0:Date.now(),tries:0,fails:0,opened:0,ot:0,lived:0,code:null,pr:'',prMs:0,prSt:0,pb:0,pt:0,np:0,rep:0,man:0,lr:0,rt:0,r45:0,lt:0,ltn:0};
+try{new PerformanceObserver(l=>{for(const e of l.getEntries()){CX.ltn++;if(e.duration>CX.lt)CX.lt=Math.round(e.duration)}}).observe({type:'longtask',buffered:true})}catch(e){}   /* tareas largas del navegador (congelamientos): la más larga y cuántas */
+function cxFirst(){if((Date.now()-CX.t0)/1000>=15)cxRep('lenta, pero conectó')}   /* primer mensaje del servidor: si la página tardó 15 s o más en llegar hasta aquí, avisa (así se ve si un aparato flojo abre lento) */
+function nextDelay(){if(got)return 2000;const a=[2000,2500,3500,5000,7000,8000],b=a[Math.min(CX.fails,a.length)-1]||2000;return Math.round(b*(0.85+Math.random()*0.3))}
 const raw=m=>{const s=JSON.stringify(m);if(ws&&ws.readyState==1&&ok)ws.send(s);else q.push(s)};
-function conn(){ws=new WebSocket(SERVER);ok=0;
- ws.onopen=()=>{ws.send(JSON.stringify(GATED?(ses?{t:'hi',ses}:{t:'hi',noauth:1}):{t:'hi',uid,tok}));if(pendingPre){const m=pendingPre;pendingPre=null;try{ws.send(JSON.stringify(m))}catch(e){pendingPre=m}}};
- ws.onmessage=e=>{got=1;let m;try{m=JSON.parse(e.data)}catch(x){return}
+function conn(){CX.tries++;try{ws=new WebSocket(SERVER)}catch(e){CX.fails++;CX.rt=setTimeout(conn,nextDelay());return}ok=0;
+ ws.onopen=()=>{CX.opened++;CX.ot=Date.now();ws.send(JSON.stringify(GATED?(ses?{t:'hi',ses}:{t:'hi',noauth:1}):{t:'hi',uid,tok}));if(pendingPre){const m=pendingPre;pendingPre=null;try{ws.send(JSON.stringify(m))}catch(e){pendingPre=m}}};
+ ws.onmessage=e=>{if(!got){got=1;cxFirst()}let m;try{m=JSON.parse(e.data)}catch(x){return}
   if(m.t&&m.t[0]=='w'){SRNET.onmsg&&SRNET.onmsg(m)}
   else if(m.t=='ent'){G(g=>g.ent(m.ent))}
   else if(m.t=='dl'){G(g=>g.dl(m.list))}
@@ -27,7 +33,7 @@ function conn(){ws=new WebSocket(SERVER);ok=0;
   else if(m.t=='snap'){const b=subs[m.sid];if(b){b.docs=m.docs||{};b.cb(snap(b.docs))}}
   else if(m.t=='ch'){const b=subs[m.sid];if(b){if(m.d)b.docs[m.id]=m.d;else delete b.docs[m.id];b.cb(snap(b.docs))}}
   else if(m.t=='r'){const p=rq[m.rid];if(p){delete rq[m.rid];m.ok?p.ok(m):p.no(new Error(m.e||'error'))}}};
- ws.onclose=ev=>{ok=0;cl++;try{if(!window.__srCl&&got&&ev&&ev.code&&ev.code!==1000&&ev.code!==1001){window.__srCl=1;window.srRep&&srRep('conexión cerrada (código '+ev.code+') a los '+Math.round(performance.now()/1000)+' s de abrir la página')}}catch(x){}if(wt){stopWt();loginMsg('Se perdió la conexión un momento. Reconectando…')}setTimeout(conn,2000)};ws.onerror=()=>{try{ws.close()}catch(e){}}}
+ ws.onclose=ev=>{ok=0;cl++;try{CX.code=ev&&ev.code!=null?ev.code:null;CX.lived=CX.ot?Date.now()-CX.ot:0;CX.ot=0;if(!got)CX.fails++}catch(x){}try{if(!window.__srCl&&got&&ev&&ev.code&&ev.code!==1000&&ev.code!==1001){window.__srCl=1;window.srRep&&srRep('conexión cerrada (código '+ev.code+') a los '+Math.round(performance.now()/1000)+' s de abrir la página')}}catch(x){}if(wt){stopWt();loginMsg('Se perdió la conexión un momento. Reconectando…')}CX.rt=setTimeout(conn,nextDelay())};ws.onerror=()=>{try{ws.close()}catch(e){}}}
 const G=f=>{try{window.SR_GAME&&f(window.SR_GAME)}catch(e){}};
 const rpc=m=>new Promise((ok2,no)=>{m.rid=++rid;rq[m.rid]={ok:ok2,no};raw(m);setTimeout(()=>{if(rq[m.rid]){delete rq[m.rid];no(new Error('timeout'))}},10000)});
 const snap=docs=>({docs:Object.keys(docs).map(id=>({id,data:()=>docs[id]})),size:Object.keys(docs).length});
@@ -71,7 +77,9 @@ const WAERR='Escribe tu número de WhatsApp con el código de país (ej. 809 555
 const waField=(id,idc)=>'<div style="display:flex;gap:6px;align-items:stretch"><select id="'+idc+'" aria-label="País del WhatsApp" style="'+CSS+';width:43%;flex:none;padding:11px 4px;font-size:14px">'+WAC.map(c=>'<option value="'+c[0]+'">'+c[1]+'</option>').join('')+'</select><input id="'+id+'" placeholder="WhatsApp, ej. 809 555 1234" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" style="'+CSS+'"></div><div id="'+id+'f" style="font-size:12.5px;min-height:16px;margin:0 2px 2px;text-align:left;color:#b9a97f"></div>';
 function waPrev(id,idc){const e=$$(id+'f');if(!e)return;const f=waFull(($$(idc)||{}).value,($$(id)||{}).value);if(!f){e.textContent='';return}const g=waOk(f);e.textContent=g?'Se guardará: '+waFmt(f):'Revisa el número: falta el código del país o le faltan o sobran dígitos.';e.style.color=g?'#9fe8a8':'#ffb36b'}
 function waWire(root,id,idc){const a=root.querySelector('#'+id),b=root.querySelector('#'+idc);if(a)a.addEventListener('input',()=>waPrev(id,idc));if(b)b.addEventListener('change',()=>waPrev(id,idc))}
-function loginBody(){
+function kvFreeB(){const E=1803787200000,n=Date.now();if(n>=E)return'';const d=Math.max(1,Math.ceil((E-n)/864e5));return '<div style="margin:2px 0 8px;padding:7px 10px 8px;border-radius:12px;text-align:center;background:linear-gradient(180deg,#0f6a4a,#093528);border:2px solid #4fe3a1;box-shadow:0 0 16px rgba(79,227,161,.5);color:#eafff4;line-height:1.2"><div style="font:bold clamp(15px,3.6vh,19px) Georgia,serif;color:#fff3b0;letter-spacing:.03em">🎁 PREMIUM GRATIS PARA TODOS</div><div style="font:clamp(12px,2.9vh,15px) Georgia,serif;margin-top:2px">hasta el <b style="color:#fff3b0">27 de febrero de 2027</b> · '+(d===1?'queda 1 día':'quedan '+d+' días')+'</div></div>'}
+function loginBody(){const b=loginBody0();return (tab=='in'||tab=='up')?kvFreeB()+b:b}
+function loginBody0(){
  const f=(id,ph,type,ac,ml,x,st)=>'<input id="'+id+'" placeholder="'+ph+'" type="'+type+'" autocomplete="'+ac+'" maxlength="'+(ml||64)+'" '+(x||'')+' style="'+CSS+(st||'')+'">';
  const NA='autocapitalize="none" autocorrect="off" spellcheck="false"';
  const U=(ph,v)=>f('su',ph,'text','username',16,NA+(v?' value="'+esc(v)+'"':''));
@@ -197,15 +205,56 @@ function waAsk(req,auto){if($$('srwa'))return;const d=document.createElement('di
  $$('awb').onclick=()=>{const w=waFull($$('awc').value,$$('aw').value);if(!waOk(w)){m(WAERR);return}m('Guardando…',1);rpc({t:'x',op:'acc.wa',w,o:$$('awp').value}).then(r=>{m('Listo ✅ Guardamos '+(r.f||'tu número'),1);setTimeout(()=>d.remove(),1600)}).catch(e=>m(e.message))}}
 if(GATED)addEventListener('DOMContentLoaded',()=>{if(!ses)showLogin()});
 /* ===== Pantalla de carga profesional: barra de progreso hasta que el servidor responde ===== */
+/* v616: ¿responde el servidor? Una consulta HEAD a /launch (no usa la caché del juego: el service worker solo atiende GET) con límite de 8 s. Cualquier respuesta HTTP de 500 en adelante = servidor arrancando. */
+const HB=(()=>{try{return new URL(SERVER.replace(/^ws/,'http'),location.href).origin}catch(e){return''}})();
+function cxProbe(){if(CX.pb||got||!HB||CX.np>=14||typeof fetch!=='function')return;CX.pb=1;CX.np++;const t0=Date.now();let fin=0,ac=null;try{ac=new AbortController()}catch(e){}
+ const done=(r,st)=>{if(fin)return;fin=1;clearTimeout(tm);CX.pb=0;CX.pr=r;CX.prMs=Date.now()-t0;CX.prSt=st|0;CX.pt=Date.now();cxPaint()};
+ const tm=setTimeout(()=>{done('slow',0);try{ac&&ac.abort()}catch(e){}},8000);
+ try{fetch(HB+'/launch?_='+t0,{method:'HEAD',cache:'no-store',credentials:'omit',signal:ac?ac.signal:undefined}).then(r=>done(r.status>=500?'bad':'ok',r.status),()=>done('no',0))}catch(e){done('no',0)}}
+/* mensaje en palabras simples según lo que se sabe (prioridad: sin internet → ya conectado → código de cierre del servidor → resultado del sondeo) */
+function cxText(t){const c=CX.code,rs=ws&&ws.readyState==1;
+ if(navigator.onLine===false)return'Parece que no tienes internet. Revisa tu Wi-Fi o tus datos; en cuanto vuelva, entro solo.';
+ if(rs&&CX.ot&&Date.now()-CX.ot<10000)return'Conectado con el servidor. Cargando tu partida…';
+ if(c===1013)return'Hay demasiadas conexiones desde tu misma red (Wi-Fi o datos). Espera un minuto o prueba con otra red.';
+ if(c===1008)return'Esta dirección no está autorizada para jugar. Entra desde karavanonline.com.';
+ if(c===4002)return'El servidor está en mantenimiento (unos 5 minutos). Vuelve a entrar en un momento.';
+ if(CX.opened>=2&&CX.fails>=2)return'La conexión se abre pero se corta enseguida. Tu red puede estar inestable: prueba con otra red (datos del celular o Wi-Fi).';
+ if(CX.pr==='no')return'No logro llegar al servidor. Revisa tu internet (o apaga la VPN). Sigo intentando solo.';
+ if(CX.pr==='bad')return'El servidor se está iniciando o reiniciando; puede tardar hasta un minuto. Sigo intentando solo.';
+ if(CX.pr==='slow')return'El servidor tarda en contestar (se está despertando). Sigo intentando solo.';
+ if(CX.pr==='ok'&&CX.fails>=3)return'El servidor está encendido, pero tu red no deja abrir la conexión en vivo. Prueba cambiar de Wi-Fi a datos del celular (o al revés) y quita la VPN o los bloqueadores.';
+ if(CX.pr==='ok')return'El servidor responde. Terminando de conectar…';
+ return t<10?'Despertando el servidor, un momento.':t<40?'El servidor se está iniciando. Puede tardar hasta un minuto la primera vez.':t<100?'Casi listo… gracias por la paciencia.':'Está tardando más de lo normal. Pulsa Reintentar.'}
+/* línea chica con los datos crudos (sirve para que el jugador mande una captura) */
+function cxDet(){const a=['intento '+CX.tries,'en vivo: '+(ws&&ws.readyState==1?'abierta':CX.code!=null?'cerrada ('+CX.code+')':'sin abrir')];
+ if(CX.pr)a.push('servidor: '+(CX.pr==='ok'?'responde '+CX.prMs+' ms':CX.pr==='bad'?'reiniciando ('+CX.prSt+')':CX.pr==='slow'?'lento':'sin respuesta'));return a.join(' · ')}
+function cxPaint(){if(cov&&!got)covTick()}
+function covTick(){const t=(Date.now()-CX.t0)/1000,b=$$('srcb'),x=$$('srct'),d=$$('srcd'),r=$$('srcr'),l=$$('srcl');
+ if(b)b.style.width=Math.round(92*(1-Math.exp(-t/22)))+'%';
+ if(x){const s=cxText(t);if(x.textContent!==s)x.textContent=s}
+ if(d){const s=t>=8?cxDet():'';if(d.textContent!==s)d.textContent=s}
+ if(r&&t>=15&&r.style.display!=='inline-block')r.style.display='inline-block';
+ if(l&&t>=60&&l.style.display!=='inline-block')l.style.display='inline-block';
+ if(!got&&t>=5&&!CX.pb&&Date.now()-CX.pt>12000&&(!(ws&&ws.readyState==1)||Date.now()-CX.ot>6000))cxProbe();
+ if(!got&&t>=45&&!CX.r45){CX.r45=1;cxRep('sin conectar')}}
+/* aviso al servidor (se ve en /status → «avisos de celulares»); máximo 2 por apertura de página */
+function cxRep(w){if(CX.rep>=2)return;CX.rep++;try{const s='conexión '+w+' · '+Math.round((Date.now()-CX.t0)/1000)+' s · intentos '+CX.tries+' (abiertos '+CX.opened+') · cierre '+(CX.code==null?'-':CX.code)+' · servidor '+(CX.pr||'?')+(CX.prMs?' '+CX.prMs+' ms':'')+(CX.prSt?' http '+CX.prSt:'')+' · pág '+Math.round(performance.now()/1000)+' s · cpus '+(navigator.hardwareConcurrency||0)+' · tarea larga máx '+CX.lt+' ms (×'+CX.ltn+')'+(navigator.onLine===false?' · sin internet':'');
+ if(window.srRep)window.srRep(s);else if(HB&&navigator.sendBeacon)navigator.sendBeacon(HB+'/why',JSON.stringify({v:'shim',t:s.slice(0,500),ua:navigator.userAgent.replace(/^Mozilla\/5\.0 /,'').slice(0,80),sc:innerWidth+'x'+innerHeight}))}catch(e){}}
+/* Reintentar SIN recargar la página: cierra el intento viejo, cancela su reintento pendiente y abre uno nuevo ya */
+function cxRetry(auto){const n=Date.now();if(n-CX.lr<1500)return;CX.lr=n;clearTimeout(CX.rt);
+ try{ws.onopen=ws.onmessage=ws.onclose=ws.onerror=null;ws.close()}catch(e){}
+ ok=0;CX.fails=0;CX.pt=0;
+ if(!auto){CX.man++;if(CX.man==1)cxRep('reintento manual');const r=$$('srcr');if(r){r.disabled=true;r.textContent='Reintentando…';setTimeout(()=>{r.disabled=false;r.textContent='Reintentar'},2500)}}
+ conn();cxPaint()}
+addEventListener('online',()=>{if(!got&&cov)cxRetry(1)});
 function covShow(){if(cov||got||!GATED)return;cT0=Date.now();cov=document.createElement('div');
  cov.style.cssText='position:fixed;inset:0;z-index:100000;background:radial-gradient(900px 500px at 50% 0,#24396b,#0d1526);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Georgia,serif;color:#f5e6c4;text-align:center';
- cov.innerHTML='<div style="max-width:400px;width:100%"><img data-lg="1" src="kv-logo.webp" alt="Karavan Online" style="display:block;width:100%;max-width:380px;margin:0 auto;filter:drop-shadow(0 10px 26px #000c)"><h2 style="color:#ffd66b;margin:18px 0 6px;font-size:22px">Conectando con el reino…</h2><div style="height:12px;border-radius:8px;background:#0b1224;border:2px solid #6b4a17;overflow:hidden"><div id="srcb" style="height:100%;width:3%;background:linear-gradient(90deg,#d9a441,#ffd66b);transition:width .4s"></div></div><p id="srct" style="font-size:14px;color:#b9a97f;margin:12px 0 0;min-height:36px">Despertando el servidor, un momento.</p><button id="srcr" style="display:none;margin-top:10px;padding:10px 18px;border-radius:10px;border:2px solid #6b4a17;background:#3b2a10;color:#ffd66b;font:inherit;cursor:pointer" onclick="location.reload()">Reintentar</button></div>';
+ cov.innerHTML='<div style="max-width:400px;width:100%"><img data-lg="1" src="kv-logo.webp" alt="Karavan Online" style="display:block;width:100%;max-width:380px;margin:0 auto;filter:drop-shadow(0 10px 26px #000c)"><h2 style="color:#ffd66b;margin:18px 0 6px;font-size:22px">Conectando con el reino…</h2><div style="height:12px;border-radius:8px;background:#0b1224;border:2px solid #6b4a17;overflow:hidden"><div id="srcb" style="height:100%;width:3%;background:linear-gradient(90deg,#d9a441,#ffd66b);transition:width .4s"></div></div><p id="srct" style="font-size:14px;color:#b9a97f;margin:12px 0 0;min-height:36px">Despertando el servidor, un momento.</p><p id="srcd" style="font-size:11px;color:#7f7355;margin:6px 0 0;min-height:14px;word-break:break-word"></p><button id="srcr" style="display:none;margin-top:10px;padding:10px 18px;border-radius:10px;border:2px solid #6b4a17;background:#3b2a10;color:#ffd66b;font:inherit;cursor:pointer">Reintentar</button><button id="srcl" style="display:none;margin:10px 0 0 8px;padding:8px 12px;border-radius:10px;border:1px solid #6b4a17;background:transparent;color:#b9a97f;font:inherit;font-size:13px;cursor:pointer">Recargar la página</button></div>';
  document.body.appendChild(cov);lgFix(cov);
- const iv=setInterval(()=>{const t=(Date.now()-cT0)/1000;
+ const rb=$$('srcr'),lb=$$('srcl');if(rb)rb.onclick=()=>cxRetry();if(lb)lb.onclick=()=>location.reload();
+ const iv=setInterval(()=>{
   if(got||!cov){clearInterval(iv);const b=$$('srcb');if(b)b.style.width='100%';setTimeout(()=>{if(cov){cov.style.transition='opacity .4s';cov.style.opacity='0';const c=cov;cov=null;setTimeout(()=>c.remove(),450)}},250);return}
-  const b=$$('srcb'),x=$$('srct');if(b)b.style.width=Math.round(92*(1-Math.exp(-t/22)))+'%';
-  if(x)x.textContent=t<10?'Despertando el servidor, un momento.':t<40?'El servidor se está iniciando. Puede tardar hasta un minuto la primera vez.':t<100?'Casi listo… gracias por la paciencia.':'Está tardando más de lo normal. Pulsa Reintentar.';
-  if(t>=100){const r=$$('srcr');if(r)r.style.display='inline-block'}},400)}
+  covTick()},400)}
 if(GATED){if(document.body)covShow();else addEventListener('DOMContentLoaded',covShow)}
 
 /* ---- Cuenta: cambiar contraseña, cerrar sesión y (master) restablecer la de un jugador ---- */

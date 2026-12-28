@@ -47,10 +47,24 @@ const prim=u=>CHR[u]||u;
 function chIndex(){for(const k in CHR)delete CHR[k];for(const p in (S.ACC||{})){const l=S.ACC[p]&&S.ACC[p].ch;if(Array.isArray(l))for(const c of l)if(typeof c==='string'&&c&&c!==p)CHR[c]=p}}
 function bindW(a,p){if(!a||BOUND.has(a))return;BOUND.add(a);for(const k of SHARED){try{delete a[k]}catch(e){}Object.defineProperty(a,k,{get(){return acct(p)[k]},set(v){acct(p)[k]=v},enumerable:false,configurable:true})}}
 chIndex();for(const c in CHR)if(ECO.acc[c])bindW(ECO.acc[c],CHR[c]);
+/* v615 · PREMIUM GRATIS PARA TODOS hasta el 27 de febrero de 2027 (fin del día en hora de República Dominicana = 28 feb 04:00 UTC).
+   Cómo funciona: mientras dure, cada vez que el servidor lee una cuenta se le escribe el vencimiento «27 feb 2027» en sus servicios premium (Combo: loot y poción automáticos, Comercio, Licencia de Cazador, pv)
+   y en el VIP; a los Mercaderes también la Escolta y la Licencia de Mercader. Es un «max»: lo que alguien ya había comprado y vence DESPUÉS no se toca, y lo que compre durante el regalo se suma después del 27 feb.
+   Al llegar la fecha no hay nada que apagar: esos vencimientos simplemente caducan. PREMIUM_FREE_UNTIL (Render › Environment) cambia la fecha (ej. 2027-03-15T04:00:00Z) o lo apaga con «0».
+   NO incluye apariencias, trajes, mascota T-Rex, gremio, boletos ni gemas. */
+const FREE_DEF=Date.UTC(2027,1,28,4,0,0);
+const FREE_UNTIL=(()=>{const v=String(process.env.PREMIUM_FREE_UNTIL==null?'':process.env.PREMIUM_FREE_UNTIL).trim();if(!v)return FREE_DEF;if(/^(0|off|no|apagado)$/i.test(v))return 0;const t=Date.parse(v);return t>0?t:FREE_DEF})();
+const FREE_PX=['lt','ap','tr','pv','bh'];
+const freeOn=()=>FREE_UNTIL>0&&Date.now()<FREE_UNTIL;
+function grantFree(a){if(!a||!freeOn())return;const px=a.px;if(!px||typeof px!=='object')return;let ch=0;
+  for(const k of FREE_PX)if(!(px[k]>=FREE_UNTIL)){px[k]=FREE_UNTIL;ch=1}
+  if(!(a.vip>=FREE_UNTIL)){a.vip=FREE_UNTIL;ch=1}
+  if(a.cls===0){if(!(px.es>=FREE_UNTIL)){px.es=FREE_UNTIL;ch=1}if(!(a.lic>=FREE_UNTIL)){a.lic=FREE_UNTIL;ch=1}}
+  if(ch)S.dirty()}
 /* ---------- cuentas ---------- */
 function acct(u){let a=ECO.acc[u];if(!a){a=ECO.acc[u]={gem:{own:0,tr:0},sk:[],ev:[],px:{au:0,ap:0,lt:0,bl:0,es:0,pv:0,bh:0,tr:0},vip:0,lic:0,
   res:{gold:0,g:[0,0,0,0,0],fd:Object.assign({carne:0,cocida:0,pasto:0,hierba:0,lazo:0},Object.fromEntries(MNK.map(k=>[k,0]))),ec:{hl:0,nv:0,lu:0,am:0,nz:0},pot:0,mpot:0},
-  ts:0,lv:1,xp:0,sx:[1,1,1],cls:-1,nm:'',first:1,dl:[],mint:{},gb:{v:0,t:0},strikes:0,flags:[],gld:'',nmts:0,created:Date.now()};S.dirty()}if(CHR[u]&&!BOUND.has(a))bindW(a,CHR[u]);for(const k of MNK)if(a.res&&a.res.fd&&a.res.fd[k]==null)a.res.fd[k]=0;if(!a.bxl)a.bxl={t:[0,0,0,0],a:[0,0,0,0],x:[0,0,0,0],m:0};if(!Array.isArray(a.gl))a.gl=[];if(!a.hl)a.hl={f:{},n:{},ts:0};if(a.gem&&a.gem.tr>0){/* v380: ya no existen gemas "transferidas": todas valen para todo */a.gem.own+=a.gem.tr;a.gem.tr=0;S.dirty()}return a}
+  ts:0,lv:1,xp:0,sx:[1,1,1],cls:-1,nm:'',first:1,dl:[],mint:{},gb:{v:0,t:0},strikes:0,flags:[],gld:'',nmts:0,created:Date.now()};S.dirty()}if(CHR[u]&&!BOUND.has(a))bindW(a,CHR[u]);for(const k of MNK)if(a.res&&a.res.fd&&a.res.fd[k]==null)a.res.fd[k]=0;if(!a.bxl)a.bxl={t:[0,0,0,0],a:[0,0,0,0],x:[0,0,0,0],m:0};if(!Array.isArray(a.gl))a.gl=[];if(!a.hl)a.hl={f:{},n:{},ts:0};if(a.gem&&a.gem.tr>0){/* v380: ya no existen gemas "transferidas": todas valen para todo */a.gem.own+=a.gem.tr;a.gem.tr=0;S.dirty()}grantFree(a);return a}
 /* v380: migración única al arrancar — las gemas transferidas de todas las cuentas pasan a gemas normales */
 (function(){let n=0,t=0;for(const id in ECO.acc){const a=ECO.acc[id];if(a&&a.gem&&a.gem.tr>0){t+=a.gem.tr;a.gem.own=(a.gem.own|0)+a.gem.tr;a.gem.tr=0;n++}}if(n){S.dirty();log('[gemas] v380: '+t+' gemas transferidas unificadas en '+n+' cuentas')}})();
 const ent=u=>{const a=acct(u),L=a.bxl;return{sk:a.sk,ev:a.ev,gem:a.gem.own,gemT:a.gem.tr,cls:a.cls>=0?a.cls:undefined,px:a.px,vip:a.vip,lic:a.lic,tk:a.tk||{},tks:Array.isArray(a.tks)?a.tks:[],nm:a.nm,gld:a.gld,nch:a.nch|0,bx:L.x.map((x,i)=>x+Math.max(0,L.t[i]-L.a[i])),bxt:L.t.slice()}};

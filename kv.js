@@ -123,6 +123,18 @@ KV.promoBar=function(){
 };
 document.addEventListener('DOMContentLoaded',KV.promoBar);
 
+/* ---------- v615 · aviso GRANDE del PREMIUM GRATIS (portada y wiki): fecha, días que faltan y se apaga solo ---------- */
+KV.FREE_END=1803787200000;   /* fin del 27 de febrero de 2027 en hora de República Dominicana (= 28 feb 04:00 UTC). Igual que economy.js › FREE_DEF y que los avisos de play.html */
+KV.freeBar=function(){
+  const r=document.getElementById('kvpr'),h=document.getElementById('kvph'),n=Date.now(),R=document.documentElement.style;
+  if(!r&&!h)return;
+  if(n>=KV.FREE_END){[r,h].forEach(x=>{if(x){x.hidden=true;x.style.setProperty('display','none','important')}});R.setProperty('--promo','0px');return}
+  const d=Math.max(1,Math.ceil((KV.FREE_END-n)/864e5)),t=d===1?'queda 1 día':'quedan '+d+' días';
+  document.querySelectorAll('[data-kvpd]').forEach(x=>{x.textContent=t});
+  if(r){const hh=()=>R.setProperty('--promo',r.offsetHeight+'px');hh();addEventListener('resize',hh);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(hh)}
+};
+document.addEventListener('DOMContentLoaded',KV.freeBar);
+
 /* ---------- música original del sitio: «Caravana de Oro» ---------- */
 /* v567: (1) los .mp3 estaban sueltos en la raíz del repositorio y la página los pedía en /audio/ → daba 404 y el botón «Activar música» no sonaba;
    ahora se prueban las dos rutas. (2) Intenta sonar sola al cargar la página; los navegadores solo lo permiten si ya interactuaste con el sitio o lo

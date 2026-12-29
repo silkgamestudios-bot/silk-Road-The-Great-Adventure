@@ -98,7 +98,7 @@ module.exports=function(S,E,X){
  function TA(a){const t=a.tb&&typeof a.tb==='object'?a.tb:(a.tb={});if(!Array.isArray(t.ch))t.ch=[0,0,0,0];if(!Array.isArray(t.ky))t.ky=[0,0,0,0];t.n=t.n|0;t.o=t.o|0;return t}
  const meView=(a,p)=>{const t=TA(a);return{k:p.k.slice(),ch:t.ch.slice(),ky:t.ky.slice(),cl:p.cl,mx:MAXC,n:t.n,o:t.o}};
  /* ───────── recompensas ───────── */
- const RMS=[1,1.6,2.4,3.5],EQLS=[50,75,100,150,200,300,500,700,1000,1200];
+ const RMS=[1,1.6,2.4,3.5],EQLS=require('./escala.js').ESC620.EQ;
  function setStS(it,m){const sl=it.sl,K=it.k;if(sl==0)it.dm=Math.round(5*m);else if(sl==1)it.hp=Math.round(8*m);else if(sl==2){it.hp=Math.round(4*m);it.dm=Math.round(1*m)}else if(sl==3){it.dm=Math.round(2*m);it.hp=Math.round(2*m)}else if(sl==4)it.hp=Math.round(5*m);else if(sl==5)it.sp=Math.round(2*m);else{if(K==2||K==4||K==6)it.mp=Math.round(8*m);else{it.hp=Math.round(3*m);if(K==0)it.gd=Math.round(4*m)}}}
  const IT=[{t:[0,1],li:[0,1,2]},{t:[1,2],li:[2,3,4]},{t:[2,3],li:[4,5,6]},{t:[3,4],li:[6,7,8,9]}];
  function mkItem(u,a,t){

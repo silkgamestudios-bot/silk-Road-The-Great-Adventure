@@ -24,7 +24,7 @@ const dayKey=t=>E.mtDay(t);
 
 /* ---------- configuración (Zona GM) ---------- */
 function cfg(){const o=(S.DB.cfg&&S.DB.cfg.lim)||{},n=(v,d,lo,hi)=>{v=(v==null||v==='')?NaN:+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):d};
- return{gb:n(o.gb,DEF.gb,0,1e6),tg:n(o.tg,DEF.tg,0,1e12),glv:n(o.glv,DEF.glv,1,1200),gage:n(o.gage,DEF.gage,0,365)}}
+ return{gb:n(o.gb,DEF.gb,0,1e6),tg:n(o.tg,DEF.tg,0,1e12),glv:n(o.glv,DEF.glv,1,620),gage:n(o.gage,DEF.gage,0,365)}}
 
 /* ---------- contadores por CUENTA, ventana móvil de 24 h ---------- */
 const LIM=()=>S.ECO.lim||(S.ECO.lim={});
@@ -91,8 +91,8 @@ function install(OPS){
 function setCfg(u,m){
  const cf=S.DB.cfg=S.DB.cfg||{},old=cfg(),by=String((E.acct(u)||{}).nm||u).slice(0,18);
  const n=(v,d,lo,hi)=>{if(v==null||v==='')return d;v=Math.round(+v);return Number.isFinite(v)&&v>=lo&&v<=hi?v:null};
- const nw={gb:n(m.gb,old.gb,0,1e6),tg:n(m.tg,old.tg,0,1e12),glv:n(m.glv,old.glv,1,1200),gage:n(m.gage,old.gage,0,365)};
- if(Object.values(nw).some(v=>v==null))return err('Revisa los valores: gemas por día 0 a 1.000.000 (0 = sin tope), oro por día 0 a 1 billón (0 = sin tope), nivel mínimo 1 a 1200, días de antigüedad 0 a 365');
+ const nw={gb:n(m.gb,old.gb,0,1e6),tg:n(m.tg,old.tg,0,1e12),glv:n(m.glv,old.glv,1,620),gage:n(m.gage,old.gage,0,365)};
+ if(Object.values(nw).some(v=>v==null))return err('Revisa los valores: gemas por día 0 a 1.000.000 (0 = sin tope), oro por día 0 a 1 billón (0 = sin tope), nivel mínimo 1 a 620, días de antigüedad 0 a 365');
  cf.lim=Object.assign({},nw,{ts:now(),by});S.dirty();
  const txt='gemas con oro/día '+(nw.gb||'SIN TOPE')+' · oro en trato/día '+(nw.tg?fmt(nw.tg):'SIN TOPE')+' · enviar gemas: nivel '+nw.glv+' y '+nw.gage+' d';
  S.log('[master] topes de la economía: '+txt);
@@ -109,7 +109,7 @@ function seen(u0,ip){if(!ip||!u0)return;const p=E.prim(u0),T=S.ECO.ipt||(S.ECO.i
 /* ---------- Tablero de medición (se calcula al abrir el panel; no guarda nada) ---------- */
 const med=a=>{if(!a.length)return 0;const s=a.slice().sort((x,y)=>x-y),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2};
 const pctl=(a,p)=>{if(!a.length)return 0;const s=a.slice().sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*s.length))]};
-const BK=[[1,5],[6,10],[11,20],[21,30],[31,50],[51,100],[101,1200]];
+const BK=[[1,5],[6,10],[11,20],[21,30],[31,50],[51,100],[101,620]];
 const ceilH=lv=>(E.CFG.goldRate+E.CFG.goldPerLv*Math.max(1,lv))*3600*E.CFG.slack;   /* techo del antitrampas por hora, sin jefes ni ventas */
 function goldBoard(){
  const d0=dayKey(),d1=dayKey(now()-DAY),A=S.ECO.acc||{},smp=[];

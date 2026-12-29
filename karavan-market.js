@@ -53,7 +53,7 @@ const D=()=>{const d=DB.kvm=DB.kvm||{};d.l=d.l||{};d.o=d.o||{};d.s=d.s||{};d.w=d
 const DEFS={m:0,ttl:15,gr:5,wcd:24,vip:1,maxl:15,fee:300,lv:6,age:3,gg:0,dmax:5,dnew:2,dold:30,dtok:0,mp:10,dgold:1000000,go:0};   /* v616: go = ¿se puede PUBLICAR oro? 0 = cerrado de fábrica (se abre desde la Zona GM cuando termine el refuerzo de la economía) */   /* v612: valores de FÁBRICA (fee en centésimas de %: 300 = 3 %) */
 function cfg(){const o=(DB.cfg&&DB.cfg.kvm)||{},F=DEFS,n=(v,d,lo,hi)=>{v=(v==null||v==='')?NaN:+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):d};
  return{m:n(o.m,F.m,0,2),ttl:n(o.ttl,F.ttl,5,60),gr:n(o.gr,F.gr,0,30),wcd:n(o.wcd,F.wcd,0,168),vip:n(o.vip,F.vip,0,1),maxl:n(o.maxl,F.maxl,1,50),fee:n(o.fee,F.fee,0,1000),
-  lv:n(o.lv,F.lv,1,1200),age:n(o.age,F.age,0,365),gg:n(o.gg,F.gg,0,1),dmax:n(o.dmax,F.dmax,0,1000),dnew:n(o.dnew,F.dnew,0,1000),dold:n(o.dold,F.dold,0,365),dtok:n(o.dtok,F.dtok,0,1e12),
+  lv:n(o.lv,F.lv,1,620),age:n(o.age,F.age,0,365),gg:n(o.gg,F.gg,0,1),dmax:n(o.dmax,F.dmax,0,1000),dnew:n(o.dnew,F.dnew,0,1000),dold:n(o.dold,F.dold,0,365),dtok:n(o.dtok,F.dtok,0,1e12),
   mp:n(o.mp,F.mp,1,100),dgold:n(o.dgold,F.dgold,0,1e12),go:n(o.go,F.go,0,1),tp:(Array.isArray(o.tp)?o.tp:[]).map(x=>String(x).slice(0,60)).filter(Boolean).slice(0,MAXTP)}}
 const visible=u=>{const c=cfg();return c.m===2||(c.m===1&&(!!S.isMaster(u)||c.tp.includes(prim(u))))};
 const prim=u=>{try{return E.prim(u)}catch(e){return u}};
@@ -464,8 +464,8 @@ ops['adm.kvm.get']=(u)=>{const x=gm(u);if(x)return x;sweep();
 ops['adm.kvm.set']=(u,m)=>{const x=gm(u);if(x)return x;
  const cf=DB.cfg=DB.cfg||{},old=cfg(),by=String((E.acct(u)||{}).nm||u).slice(0,18),n=(v,d,lo,hi)=>{if(v==null||v==='')return d;v=Math.round(+v);return Number.isFinite(v)&&v>=lo&&v<=hi?v:null};
  const nw={m:n(m.m,old.m,0,2),ttl:n(m.ttl,old.ttl,5,60),gr:n(m.gr,old.gr,0,30),wcd:n(m.wcd,old.wcd,0,168),vip:n(m.vip,old.vip,0,1),maxl:n(m.maxl,old.maxl,1,50),
-  lv:n(m.lv,old.lv,1,1200),age:n(m.age,old.age,0,365),gg:n(m.gg,old.gg,0,1),dmax:n(m.dmax,old.dmax,0,1000),dnew:n(m.dnew,old.dnew,0,1000),dold:n(m.dold,old.dold,0,365),dtok:n(m.dtok,old.dtok,0,1e12),mp:n(m.mp,old.mp,1,100),dgold:n(m.dgold,old.dgold,0,1e12),go:n(m.go,old.go,0,1)};
- if(Object.values(nw).some(v=>v==null))return err('Revisa los valores: modo 0 a 2, vigencia 5 a 60 min, margen 0 a 30 min, espera de wallet nueva 0 a 168 h, VIP 0 o 1, anuncios por jugador 1 a 50, nivel mínimo para vender 1 a 1200, días de antigüedad 0 a 365, Google 0 o 1, publicaciones por día 0 a 1000 (0 = sin tope), primer mes 0 a 1000, días del primer mes 0 a 365, tope diario en KARAVAN 0 o más (0 = sin tope), compra mínima por partes 1 a 100 % del lote (100 = solo el lote entero), oro puesto en venta por día 0 o más (0 = sin tope), venta de oro 0 o 1');
+  lv:n(m.lv,old.lv,1,620),age:n(m.age,old.age,0,365),gg:n(m.gg,old.gg,0,1),dmax:n(m.dmax,old.dmax,0,1000),dnew:n(m.dnew,old.dnew,0,1000),dold:n(m.dold,old.dold,0,365),dtok:n(m.dtok,old.dtok,0,1e12),mp:n(m.mp,old.mp,1,100),dgold:n(m.dgold,old.dgold,0,1e12),go:n(m.go,old.go,0,1)};
+ if(Object.values(nw).some(v=>v==null))return err('Revisa los valores: modo 0 a 2, vigencia 5 a 60 min, margen 0 a 30 min, espera de wallet nueva 0 a 168 h, VIP 0 o 1, anuncios por jugador 1 a 50, nivel mínimo para vender 1 a 620, días de antigüedad 0 a 365, Google 0 o 1, publicaciones por día 0 a 1000 (0 = sin tope), primer mes 0 a 1000, días del primer mes 0 a 365, tope diario en KARAVAN 0 o más (0 = sin tope), compra mínima por partes 1 a 100 % del lote (100 = solo el lote entero), oro puesto en venta por día 0 o más (0 = sin tope), venta de oro 0 o 1');
  nw.fee=old.fee;
  if(m.fee!=null&&m.fee!==''){const t=String(m.fee).trim().replace(',','.').replace('%','').trim();
   if(!/^\d{1,2}(\.\d{1,2})?$/.test(t))return err('La comisión se escribe en porcentaje, de 0 a 10 (por ejemplo 3 o 2.5)');

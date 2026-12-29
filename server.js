@@ -70,7 +70,9 @@ if((DB.cfg.wipe||'')!==WIPE_ID){try{
  DB.cfg.wipe=WIPE_ID;dirty=1;
  log('[REINICIO] '+WIPE_ID+': '+n+' personajes borrados (copia en '+bk+')');
 }catch(e){log('[REINICIO] error '+e.stack)}}
-const E=require('./economy')(S),MK=require('./market')(S,E),GD=require('./guild')(S,E),ST=require('./store')(S,E),SO=require('./social')(S,E);S.tagOf=u=>GD.tagOf(u);PRIM=E.prim;
+/* v619 · ESCALA 620: una sola vez (marca ECO.esc620) guarda una copia de db.json en backups/pre-esc620-… y convierte los objetos guardados (cuentas, entregas, almacén, mercados) a la escala nueva. Va DESPUÉS del reinicio único (que vacía ECO) y antes de arrancar la economía. Sin estado: repetirlo no daña nada */
+try{const {escWalk}=require('./escala.js');if(!ECO.esc620){try{if(fs.existsSync(FILE)){fs.mkdirSync(BKDIR,{recursive:true});fs.copyFileSync(FILE,BKDIR+'/pre-esc620-'+Date.now()+'.json');console.log('[escala 620] copia de seguridad previa guardada en backups/')}}catch(e){console.log('[escala 620] no pude guardar la copia previa: '+(e&&e.message))}const n620=escWalk(ECO,0,{n:0,c:0,max:5e7})+escWalk(DB,0,{n:0,c:0,max:5e7});ECO.esc620=1;dirty=1;console.log('[escala 620] objetos convertidos al arrancar: '+n620)}}catch(e){console.log('[escala 620] error al convertir: '+(e&&e.message))}
+const E=require('./economy')(S),MK=require('./market')(S,E),GD=require('./guild')(S,E),ST=require('./store')(S,E),SO=require('./social')(S,E);S.tagOf=u=>GD.tagOf(u);S.sysMsg=t=>{try{SO.sys(t)}catch(e){}};PRIM=E.prim;
 /* v382: mercado de personajes (oro, gemas y USDT con aprobación del master) */
 const CM=require('./charmkt')(S,E,{savePath,PAY_ID,SO});
 if(KEEP){for(const u in KEEP){try{Object.assign(E.acct(u),KEEP[u])}catch(e){}}dirty=1;save(1)}
@@ -174,16 +176,8 @@ function protoBad(o,dep,k){if(dep>6)return true;if(o==null)return false;
  let n=0;for(const x in o){if(x==='__proto__'||++n>400)return true;if(protoBad(o[x],dep+1,x))return true}return false}
 const SRV_ONLY=new Set(['offers','shops','orders','wallets','loot','gemtx','sm']);   // solo el servidor escribe; el cliente las lee y pide operaciones
 const small=(d,n)=>JSON.stringify(d).length<=n;
-/* Daño a dragones/centinelas: cada jugador solo escribe SU documento, el daño solo sube y no puede crecer más rápido que un máximo creíble */
-const DRW={};
-function dragonRule(u,id,d,o){if(!d||typeof d!=='object'||!small(d,2000))return false;
- if(d.u!==u||typeof d.ev!=='string'||d.ev.length>40||id!==d.ev+'_'+u)return false;
- let v=+d.d;if(!Number.isFinite(v)||v<0)return false;
- const mz=/^Z(\d+)-/.exec(d.ev),cap=mz?1e8+5e6*(+mz[1]):1e8;   // nadie puede aportar más que la vida total del celestial
- const t=Date.now(),prev=o?Math.max(0,+o.d||0):0;
- const last=DRW[id]||t-5000,gap=Math.min(Math.max(0,t-last),15*60e3)/1000;
- d.d=Math.round(Math.max(prev,Math.min(v,cap,prev+gap*1200+5e4)));   // el daño solo sube, con un ritmo máximo creíble; lo que sobra se recorta
- DRW[id]=t;return true}
+/* Daño a dragones/centinelas (v618: la regla vive en market.js y exige el calendario del evento) */
+function dragonRule(u,id,d,o){return MK.dragonRule(u,id,d,o)}
 const RULES={
  pmem:(u,id,d)=>id===u&&small(d,2500), wagons:(u,id,d)=>id===u&&small(d,800), pmsg:(u,id,d)=>d.from===u&&small(d,1200), hits:(u,id,d)=>d.a===u&&Number.isFinite(+d.d)&&+d.d>=0&&+d.d<=600,
  cfg:(u,id,d,o)=>(MASTER||MASTER_EMAIL)?isMaster(u):(!o||o.u===u),
@@ -268,6 +262,7 @@ const srv=http.createServer((q,r)=>{if(String(q.url||'').split('?')[0]==='/why')
 const wss=new WebSocketServer({server:srv,maxPayload:450000});
 const world=require('./world')(DB,log,{
  dirty:()=>{dirty=1},
+ zzActive:t=>{try{return S.zzActive?S.zzActive(t):[]}catch(e){return[]}},announce:t=>{try{S.sysMsg&&S.sysMsg(t)}catch(e){}},   /* v620 · jefe de raid compartido */
  lv:u=>E.acct(u).lv,tag:u=>GD.tagOf(u),bdg:u=>bdgOf(u),pv:u=>true,fee:(u,n)=>{const a=E.acct(u);if(!(E.avail(a,'gold')>=n))return false;E.deliver(u,{gold:-n,note:'🏛️ Entrada al Coliseo (−'+n+' 🪙)'});return true},pay:(u,n,note)=>{E.deliver(u,{gold:n,note})},mk:(u,ty,kd,dy,mb)=>{TB.onKill(u,ty,kd,dy);try{MJ.onKill(u,ty,kd,dy,mb)}catch(e){log('minijefes onKill '+e.message)}},mjZones:()=>MJ.zones(),mjStat:(b,L)=>MJ.stat(b,L),mjArenas:t=>MJ.arenas(t),mjSolid:()=>MJ.lakeSolid(),mjBlock:(x,y,u)=>MJ.blocked(x,y,u),mjOut:(u,x,y)=>MJ.outOf(u,x,y),mjHit:(u,m)=>MJ.hit(u,m),kill:(k,v,f,kn)=>MK.pvKill(k,v,f,kn),przok:k=>MK.prizeOk(k),prz:(u,k,q,n)=>MK.grant(u,k,q,n),wanted:u=>MK.btyHas(u),gm:u=>isMaster(u),gid:u=>E.acct(u).gld||'',
  /* v391: ANTORCHA DE ESTACA: el mundo cobra la antorcha de la cuenta al clavarla (el servidor descuenta; el cliente solo recibe la entrega) */
  tch:u=>{const a=E.acct(u);if(!(E.avail(a,'prov','ant')>=1))return false;E.deliver(u,{prov:{pk:'ant',q:-1},note:'🔥 Clavaste una antorcha de estaca'});return true},tjoin:u=>{try{TR.join(u)}catch(e){log('terr join '+e.message)}},
@@ -326,7 +321,7 @@ wss.on('connection',(ws,req)=>{const og=req.headers.origin;if(ORI.length&&og&&!O
    {const sg=sumSv(r.out);if(LSI.get(u)!==sg){LSI.set(u,sg);log('[sync] sv '+unm(u)+' → '+sg)}}
    try{const v=JSON.parse(r.out);S.guildSeen&&S.guildSeen(u,v.lv|0,v.cl|0);if(DB.shops&&DB.shops[u])MK.shopView(u)}catch(e){}
    rep({t:'r',rid:m.rid,ok:1,ts:sts,fix:r.fix,acked:r.acked,ent:E.ent(u)});E.flushDl(u);return}
-  if(m.t==='ld'){let o=null;try{o=JSON.parse(fs.readFileSync(savePath(u),'utf8'))}catch(e){}ws.ldt=Date.now();log('[sync] ld '+unm(u)+' → '+(o?sumSv(o.d)+' (guardado hace '+Math.round((Date.now()-o.ts)/60000)+' min)':'sin partida en el servidor'));const wd=+((E.acct(u)||{}).wdt)||0;rep({t:'r',rid:m.rid,ok:1,wp:WIPE_ID+(wd?'/'+wd:''),d:o?o.d:null,ts:o?o.ts:0,by:(o&&o.by)||'',ent:E.ent(u)});setTimeout(()=>E.flushDl(u),300);return}
+  if(m.t==='ld'){let o=null;try{o=JSON.parse(fs.readFileSync(savePath(u),'utf8'))}catch(e){}/* v619 [escala 620]: la partida guardada llega ya con los niveles nuevos */try{if(o&&typeof o.d==='string'){const v=JSON.parse(o.d);if(E.escWalk(v,0,{n:0,c:0,max:2e6})>0)o.d=JSON.stringify(v)}}catch(e){}ws.ldt=Date.now();log('[sync] ld '+unm(u)+' → '+(o?sumSv(o.d)+' (guardado hace '+Math.round((Date.now()-o.ts)/60000)+' min)':'sin partida en el servidor'));const wd=+((E.acct(u)||{}).wdt)||0;rep({t:'r',rid:m.rid,ok:1,wp:WIPE_ID+(wd?'/'+wd:''),d:o?o.d:null,ts:o?o.ts:0,by:(o&&o.by)||'',ent:E.ent(u)});setTimeout(()=>E.flushDl(u),300);return}
   if(m.t==='x'){if(now-ws.xt>1000){ws.xt=now;ws.xn=0}if(++ws.xn>12){if(now-(ws.xl||0)>1e4){ws.xl=now;log('[límite] '+u+' pidió más de 12 operaciones por segundo (última: '+String(m.op||'').slice(0,40)+')')}err('demasiadas peticiones');return}
    const opn=String(m.op||'');if(opn==='acc.out'){if(ws.ses){delete SES[sha(ws.ses)];dirty=1;ws.ses=null}rep({t:'r',rid:m.rid,ok:1});return}   /* v237: cerrar sesión invalida el token de esta conexión */
    const f=hasOwn(OPS,opn)?OPS[opn]:null;if(typeof f!=='function'){err('operación desconocida');return}

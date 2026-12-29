@@ -2,13 +2,14 @@
    Principio: el cliente NUNCA aumenta oro/objetos/gemas por sí mismo; el servidor acepta un guardado solo si es plausible
    (límites de ritmo por nivel/tiempo, objetos con estadísticas legales y sin duplicados) y recorta lo que no lo es. */
 const crypto=require('crypto');
+const {ESC620,escMig,escWalk}=require('./escala.js');   /* v619 · ESCALA 620: tope de nivel y conversión de objetos viejos (el cliente lleva el mismo bloque) */
 module.exports=function(S){
 const {ECO,cat,log}=S;
 ECO.acc=ECO.acc||{};ECO.reg=ECO.reg||{};ECO.names=ECO.names||{};
 const num=(v,a,b,d)=>Number.isFinite(+v)?Math.min(b,Math.max(a,+v)):d;
 const int=(v,a,b,d)=>Math.floor(num(v,a,b,d));
 const CFG={slack:+(process.env.AUDIT_SLACK||1.5),mode:process.env.AUDIT_MODE||'enforce',masterExempt:process.env.MASTER_EXEMPT!=='0',
- lvMax:1200,goldRate:400,goldPerLv:6,xpRate:12,xpBurst:6000,dtMax:7200,bossLv:[20,22,24,26,28,29,30,30],bossGold:i=>150000*(i+1),bossUp:.35,
+ lvMax:ESC620.LV,goldRate:400,goldPerLv:6,xpRate:12,xpBurst:6000,dtMax:7200,bossLv:[20,22,24,26,28,29,30,30],bossGold:i=>150000*(i+1),bossUp:.35,
  impGold:+(process.env.IMPORT_GOLD_PER_LV||150000),impOff:process.env.FIRST_IMPORT==='0',goodsCap:30000,goodsBase:[60,40,80,30,25],provCap:9999,provRate:2,ecRate:2,ecBurst:400,dlTtl:90e3};
 const RM=[1,1.6,2.4,3.5],EVK=['hl','nv','lu','am','nz'],PRK=['au','ap','lt','bl','es','pv','bh','tr'];
 const xpNeed=l=>Math.round((30+90*l+3*l*l)*(1.3+.05*l)*1.6);
@@ -16,7 +17,9 @@ const xpNeed=l=>Math.round((30+90*l+3*l*l)*(1.3+.05*l)*1.6);
 /* v439: la curva de EXP del cliente da ≈1,43 veces más XP por baja que la original (KXP.ba 150 → 105 en play.html; v438 la había subido ~6 veces y se moderó): el margen del antitrampas sube ×1,5 a todos los niveles para no recortar a quien sube de forma legítima (hordas, élites, grupos). Si cambias KXP.ba, ajusta este factor en proporción (150/ba). */
 /* v451: REGLA ÚNICA DE EXP: misma tabla KXA que play.html. Margen = (muertes/hora generosas: 1.800 × XP base × peso máx. 4) ÷ lo que ya permite la config por hora. */
 const KXA=[[1,29],[5,55],[10,130],[20,300],[30,450],[50,650],[100,900],[200,1100],[400,1300],[800,1500],[1200,1700]];
-const kxk=L=>{L=Math.max(1,L);for(let i=1;i<KXA.length;i++)if(L<=KXA[i][0]){const a=KXA[i-1][0],ka=KXA[i-1][1],b=KXA[i][0],kb=KXA[i][1];return Math.exp(Math.log(ka)+Math.log(L/a)/Math.log(b/a)*Math.log(kb/ka))}return KXA[KXA.length-1][1]};
+const kxk0=L=>{L=Math.max(1,L);for(let i=1;i<KXA.length;i++)if(L<=KXA[i][0]){const a=KXA[i-1][0],ka=KXA[i-1][1],b=KXA[i][0],kb=KXA[i][1];return Math.exp(Math.log(ka)+Math.log(L/a)/Math.log(b/a)*Math.log(kb/ka))}return KXA[KXA.length-1][1]};
+/* v621 · subir de nivel cuesta más desde el Nv 8: la tabla KXA se multiplica por KXF(nivel) = ×1 hasta el Nv 8 y sube (escala logarítmica) hasta ×2 en el Nv 620. IGUAL que play.html (KXT, KXC, KXM). */
+const KXT=8,KXC=620,KXM=2,KXF=L=>L<=KXT?1:1+(KXM-1)*Math.min(1,Math.log(L/KXT)/Math.log(KXC/KXT)),kxk=L=>kxk0(L)*KXF(L);
 const xpLvSc=l=>{const nd=Math.round((30+90*l+3*l*l)*(1.3+.05*l)*2);return Math.max(2,1800*4*nd/kxk(l)/((CFG.xpRate*3600+CFG.xpBurst*6)*CFG.slack))};
 const xpTot=(lv,xp)=>{let t=xp;for(let l=1;l<lv;l++)t+=xpNeed(l);return t};
 const xpInv=t=>{let l=1;while(l<CFG.lvMax&&t>=xpNeed(l)){t-=xpNeed(l);l++}return[l,Math.floor(t)]};
@@ -169,7 +172,7 @@ function petLock(id){const r=ECO.reg[id];return r&&r.rent>Date.now()?'🔒 Las m
 function petCount(u){let n=0;for(const id in ECO.reg){const r=ECO.reg[id];if(r&&r.o===u&&r.k==='p')n++}return n}
 function cleanItem(x){if(!x||typeof x!=='object')return null;if(x.pg!=null)return cleanPG(x);const sl=int(x.sl,0,9,-1),t=int(x.t,0,4,-1),r=int(x.r,0,3,-1);if(sl<0||t<0||r<0)return null;
  const o={sl,t,r,li:int(x.li,0,9,0),du:int(x.du,0,100,100)};if(x.k!=null){const k=int(x.k,0,7,-1);if(k<0)return null;o.k=k}
- o.n=String(x.n||'Objeto').replace(/[^\p{L}\p{N} '.-]/gu,'').slice(0,34)||'Objeto';if(x.u)o.u=1;if(x.junk)o.junk=1;if(x.nt)o.nt=1;if(x.dv)o.dv=1;if(x.jv!=null){const jv=int(x.jv,0,300,0);if(jv)o.jv=jv}if(x.jm!=null){const jm=int(x.jm,1,150,10);if(jm!==10)o.jm=jm}if(x.rl!=null)o.rl=int(x.rl,0,1200,0);
+ o.n=String(x.n||'Objeto').replace(/[^\p{L}\p{N} '.-]/gu,'').slice(0,34)||'Objeto';if(x.u)o.u=1;if(x.junk)o.junk=1;if(x.nt)o.nt=1;if(x.dv)o.dv=1;if(x.jv!=null){const jv=int(x.jv,0,300,0);if(jv)o.jv=jv}if(x.jm!=null){const jm=int(x.jm,1,150,10);if(jm!==10)o.jm=jm}if(x.rl!=null){o.rl=int(x.rl,0,1200,0);escMig(o)}   /* v619: acepta los niveles de antes (hasta 1200) y los pasa a la escala 620 */
  if(x.id!=null){const id=String(x.id);if(!/^[\w-]{6,24}$/.test(id))return null;o.id=id}
  if(x.up!=null){const up=int(x.up,0,12,0);if(up)o.up=up}
  if(x.ar!=null){const ar=int(x.ar,0,5,0);if(ar)o.ar=ar}
@@ -218,7 +221,7 @@ function audit(u,raw,ack){const a=acct(u),now=Date.now();let v;
  if(a.nm){if(v.nm!==a.nm){v.nm=a.nm}}else v.nm=String(v.nm||'').replace(/[^\p{L}\p{N} _-]/gu,'').slice(0,14);
  /* nivel y XP */
  const lv0=a.lv,xp0=a.xp;let lv=int(v.lv,1,CFG.lvMax,1),xp=int(v.xp,0,1e12,0);
- if(!master){const prev=xpTot(lv0,xp0),cur=xpTot(lv,xp),allow=(CFG.xpRate*dt+CFG.xpBurst*(1+Math.floor(dt/600)))*CFG.slack*xpLvSc(lv0);
+ if(!master){const prev=xpTot(lv0,xp0),cur=xpTot(lv,xp),xpAck=acked.reduce((s,d)=>s+(d&&d.xp>0?Math.min(1e12,Math.floor(+d.xp)||0):0),0),allow=(CFG.xpRate*dt+CFG.xpBurst*(1+Math.floor(dt/600)))*CFG.slack*xpLvSc(lv0)+xpAck;   /* v618: la XP de una entrega del servidor (xp) que el cliente confirma suma al margen */
   if(first&&!master){const cap=CFG.impOff?0:CFG.xpBurst*40;if(cur>cap){const r=xpInv(cap);lv=r[0];xp=r[1];notes.push('nivel importado recortado');fix.lv=lv;fix.xp=xp}}
   else if(cur>prev+allow){const r=xpInv(prev+allow);flag(u,'XP/nivel imposible: '+lv0+'→'+lv+' en '+Math.round(dt)+' s');lv=r[0];xp=r[1];fix.lv=lv;fix.xp=xp}}
  v.lv=lv;v.xp=xp;
@@ -307,4 +310,4 @@ function audit(u,raw,ack){const a=acct(u),now=Date.now();let v;
 try{if(!ECO.fixDup){ECO.fixDup=1;let n=0;const nk=x=>String(x).replace(/[0-9+]/g,'').slice(0,60);for(const id in ECO.acc){const a=ECO.acc[id];if(!a||(a.strikes|0)<8)continue;const d=new Set((a.flags||[]).map(f=>nk(f&&f[1])));a.strikes=Math.min(a.strikes|0,Math.max(1,d.size));if(a.strikes<3)a.notified=0;n++}if(n){S.dirty();log('[antitrampas] migración: '+n+' cuenta(s) con strikes repetidos corregidas')}}}catch(e){log('migración strikes: '+e.message)}
 /* migración única: quita los strikes falsos que el antitrampas daba por cocinar carne/pescado (ya no ocurre) */
 try{if(!ECO.fixCook){ECO.fixCook=1;let n=0;for(const id in ECO.acc){const a=ECO.acc[id];if(!a||!Array.isArray(a.flags)||!a.flags.length)continue;const bad=a.flags.filter(f=>/^provisi.n (cocida|coc\d|fc\d) /.test(String(f&&f[1])));if(!bad.length)continue;a.flags=a.flags.filter(f=>!bad.includes(f));a.strikes=Math.max(0,(a.strikes|0)-bad.length);if(a.strikes<3)a.notified=0;n++}if(n){S.dirty();log('[antitrampas] migración: '+n+' cuenta(s) sin strikes falsos por cocinar')}}}catch(e){log('migración cocinar: '+e.message)}
-return{reg:()=>ECO.reg,UPC,MNK,acct,ent,pushEnt,prim,acctAge,maxLv,mtDay,CH_MAX,chIndex,chSlots,chCur,chList,chNew,chSel,chBlank,chView,chXfer,chSplit,chRoom,onSale,audit,deliver,grantBag,BAGT,BAGN,ENCN,ENCM,ENCL,FGQ,encCost,forgeCost,flushDl,avail,reserved,forceExpired,applyRes,resVal,spendGems,grantGems,glAdd,gTot,claimName,uidByName,flag,cleanItem,cleanPetS,petSkEff,skAutoS,cleanPG,petLock,petCount,PREMP,CFG,xpNeed,rid,EVK,PRK,RM,BX}};
+return{escWalk,ESC620,reg:()=>ECO.reg,UPC,MNK,acct,ent,pushEnt,prim,acctAge,maxLv,mtDay,CH_MAX,chIndex,chSlots,chCur,chList,chNew,chSel,chBlank,chView,chXfer,chSplit,chRoom,onSale,audit,deliver,grantBag,BAGT,BAGN,ENCN,ENCM,ENCL,FGQ,encCost,forgeCost,flushDl,avail,reserved,forceExpired,applyRes,resVal,spendGems,grantGems,glAdd,gTot,claimName,uidByName,flag,cleanItem,cleanPetS,petSkEff,skAutoS,cleanPG,petLock,petCount,PREMP,CFG,xpNeed,rid,EVK,PRK,RM,BX}};

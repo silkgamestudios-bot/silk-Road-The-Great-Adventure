@@ -305,6 +305,213 @@ El servidor (`serveStatic`) entrega **solo esas 2 rutas** con `Access-Control-Al
 
 **Qué NO hace.** No cambia vida, daño ni botín de los jefes, ni el tamaño de los mini-jefes (Banshee, Nigromante y Velociraptor quedan para otra versión porque hay que probarlos peleando). No toca la economía. No mueve dinero ni toca llaves. **No lo probé en un Chromebook ni en un iPhone reales.**
 
+## 1k · Los jefes ya no sueltan oro, el botín grande se sortea y los celestiales duermen hasta mayo (v618)
+
+**Qué es.** Cambia el **servidor** (`market.js`, `economy.js`, `server.js`), la **pantalla** (`play.html`) y la **wiki**. **Manual Deploy: SÍ** (por el servidor). El relay: **NO**.
+
+**1. Ningún jefe, dragón ni celestial suelta oro (pantalla).** Los jefes de área (y su bolsa de oro de 15k), Empusa, Balor, el Segador de la Cripta, el jefe diario, las guaridas de bestias, las hordas, los monstruos del Templo (Minotauro, Demonio del Submundo, Medusa y Gusano), los Hombres Lobo del evento de Halloween y el dragón del mes ya no dan oro. Siguen dando **experiencia y objetos**. «Jefes de área» lo explica. **Ojo:** ahora el oro entra solo por vender equipo, misiones, contratos y comercio; mira el panel de economía las primeras semanas. No bajé el tope de oro del panel.
+
+**2. Un solo ganador del botín grande (servidor).** Cuando cae un **dragón** o un **centinela del Zodíaco**, el servidor espera 30 segundos por los últimos golpes y hace UN sorteo (con `crypto.randomInt`):
+- **Entran** los jugadores que hicieron al menos el **0,2 %** de la vida del jefe y llevaban peleando desde **1 minuto antes** de la caída (la hora la anota el servidor, no el juego). Cada jugador cuenta **una vez**, aunque tenga varios personajes. Todos con la misma probabilidad.
+- **Gana uno:** en el dragón, el ❤️‍🔥 **Corazón de dragón**; en el centinela, un **cofre mítica**.
+- **Todos los que hicieron al menos el 0,05 %** reciben **experiencia** (como máximo la mitad de lo que cuesta su nivel, según su parte) y, en el centinela, un **cofre rara**. Las Escamas del dragón las sigue dando el juego. **Nadie recibe oro.**
+- El premio llega por **entregas**, también a quien estaba desconectado, y el **chat global** anuncia al ganador: «🏆 NOMBRE ganó el botín grande del dragón Glacius (sorteo entre N jugadores que pelearon).»
+- Queda guardado: si Render se reinicia a mitad del sorteo, **no se paga dos veces**.
+
+**3. El daño solo cuenta dentro del evento (servidor).** Antes cualquiera podía escribir daño a un dragón en cualquier momento y sin límite. Ahora solo se acepta de 5 minutos antes a 15 minutos después del evento, solo sube, no crece más rápido que un ritmo creíble y deja de subir 10 segundos después de la caída.
+
+**4. Los celestiales duermen hasta mayo de 2027 (decisión tuya, 28 dic).** **Ningún centinela despierta antes del 1 de mayo de 2027.** Desde entonces cada uno despierta **solo en el mes de su signo**, 4 horas y a la misma hora para todos (hora de República Dominicana):
+
+| Centinela | Despierta |
+|---|---|
+| Tauro | 3 de mayo de 2027, 2:14 p. m. |
+| Géminis | 5 de junio de 2027, 5:36 p. m. |
+| Leo | 10 de agosto de 2027, 5:33 p. m. |
+| Sagitario | 17 de diciembre de 2027, 11:05 a. m. |
+| Capricornio | 20 de enero de 2028, 2:15 p. m. |
+| Acuario | 22 de febrero de 2028, 5:48 p. m. |
+| Aries | 1 de abril de 2028, 4:34 p. m. |
+
+Los otros cinco (Cáncer, Virgo, Libra, Escorpio y Piscis) siguen dormidos hasta que existan sus mapas. Los **dragones siguen igual** (3 al mes): el primero con sorteo es **Glacius, el 8 de enero de 2027 a la 1:45 a. m.**, así que sube esta versión **antes de esa fecha**. Si prefieres otra regla (por ejemplo, los 7 cada mes desde mayo), es un cambio chico: dímelo.
+
+**5. Wiki.** «Farmeo», «Monstruos y jefes» y «Celestiales y dragones» explican las reglas nuevas y Novedades trae la v618. **Wiki: actualizada.**
+
+**Qué NO hace.** No cambia la vida, el daño ni los objetos de los jefes, ni los cofres, ni los topes de oro, ni tokens, mercado o pagos. No mueve dinero ni toca llaves.
+
+**Lo que NO pude verificar.**
+- **Muchos jugadores reales a la vez en Render:** probé con 5 en una máquina de pruebas.
+- **Cuántos jugadores pelearán en cada evento** y **cómo se siente el juego sin oro de jefes.**
+- **Cuentas repetidas:** un jugador con varias cuentas reales tiene varios boletos y el servidor no puede saberlo.
+- **Daño inflado:** el daño lo informa el juego del jugador; el servidor limita su ritmo, pero un juego modificado podría llegar al 0,2 % sin pelear de verdad. La solución de fondo es que el servidor calcule el daño: va en la v619 (los celestiales como un solo jefe del servidor).
+- **Chromebook e iPhone reales.**
+- Quien tenga el juego viejo en caché **no recibe la XP del servidor** hasta que se actualice (se actualiza solo al abrir). Los dragones que fuerce un GM fuera de su horario ya no cuentan.
+- Si el servidor está apagado durante el evento y vuelve más de ~16 minutos después de que termina, no hay sorteo.
+
+**Cómo se probó.** Servidor real con reloj falso (**87** comprobaciones: calendario igual al de la pantalla, regla del daño, combate de 12 jugadores, 4.000 sorteos, XP contra el anti-trampas, reinicio a mitad del sorteo, clientes viejos); navegador real contra el servidor real con 5 jugadores, un dragón (**13**) y un centinela (**14**), incluido un intento de trampa de 9 billones de daño; pantalla con un servidor falso (**70**). Además se repitió, sobre este mismo árbol, la cadena completa de regresión de la v617 (pantalla de conexión, mercado, wiki, mascotas, mundo, app Android, servidor y más).
+
+---
+
+## 1l · Nivel máximo 620: todo el juego recalculado (v619)
+
+**Qué es.** Cambia el **servidor** (`escala.js` **NUEVO**, `economy.js`, `market.js`, `tablon.js`, `limits.js`, `karavan-market.js`, `server.js`), la **pantalla** (`play.html`) y la **wiki**. **Manual Deploy: SÍ** (por el servidor). El relay: **NO**. **Ojo: hay un archivo nuevo, `escala.js`; va en la raíz del repositorio, junto a `economy.js`.**
+
+**1. El nivel máximo es 620 (decisión tuya, 28 dic).** Antes el tope decía 1200, pero el juego está hecho para llegar a 620. Lo que pedía más nivel se acomodó dentro de 620:
+
+| Qué | Antes | Ahora |
+|---|---|---|
+| Conjuntos de clase (los 4 últimos de 10) | 500 · 700 · 1.000 · 1.200 | **380 · 460 · 540 · 620** |
+| Joyería (anillo, amuleto, pendientes) | … 200 · 300 · 450 · 600 · 800 · 1.000 · 1.200 | … 200 · **260 · 330 · 400 · 470 · 540 · 620** |
+| Dragones elementales (despiertan en) | 550 · 575 · 600 · 630 · 665 · 705 · 750 · 800 | **470 · 490 · 510 · 530 · 550 · 575 · 600 · 620** |
+| Santuario de los Dragones (pisos) | … 450 · 550 · 650 · 750 · 850 | … 450 · **500 · 550 · 590 · 620** |
+| Valdrak (Castillo de Hielo) | Nv 650 | **Nv 620** |
+| Arma épica del Dragón Ancestral | Nv 700 | **Nv 620** |
+
+Lo de abajo de cada tabla no cambia (conjuntos hasta 300, joyería hasta 200, piso 450 del Santuario, jefes de Sericia y de Hrímland, Ragnarök en 620). **La experiencia por nivel tampoco cambia:** hasta el 620 cuesta exactamente lo mismo que antes (≈ 29 muertes en Nv 1, ≈ 900 en Nv 100 y ≈ 1.420 en Nv 620, unas 4 horas por nivel a 6 muertes por minuto). Solo se corrigieron los textos de ayuda.
+
+**2. Las partidas y los objetos viejos se convierten solos.** Un objeto de set de 500, 700, 1.000 o 1.200 pasa a 380, 460, 540 o 620 y una joya pasa a la que ocupa su misma posición en la lista nueva. **Nunca queda pidiendo más nivel que antes**; la rareza, las estadísticas, las mejoras y el nombre no se tocan. Pasa en cuatro sitios: al cargar la partida en la pantalla, cuando el servidor recibe un guardado, cuando el jugador entra (se convierte su partida guardada antes de enviársela) y **una sola vez al arrancar el servidor** sobre todo lo guardado (cuentas, entregas, almacén y mercados). Repetir la conversión no hace nada más. Un personaje que estuviera por encima de 620 queda en 620 (con la experiencia a cero) y el anti-trampas no lo marca. **Antes de convertir, el servidor guarda una copia de la base de datos** (`backups/pre-esc620-….json`, no se borra sola) por si hay que volver atrás. **En el registro de Render verás dos líneas:** `[escala 620] copia de seguridad previa guardada en backups/` y `[escala 620] objetos convertidos al arrancar: N` (cuántos se convirtieron).
+
+**3. Un error que arreglé de paso: el arma del Dragón Ancestral.** Su daño (111) era mayor que el tope que acepta el servidor (108): el servidor la descartaba al guardar la partida y le anotaba al jugador una falta de «objeto inválido». Ahora es de nivel 620, daño 106, y se guarda bien.
+
+**4. Wiki.** Conjuntos, joyería, tabla de experiencia, dragones, Santuario, Valdrak y el arma del dragón dicen 620, y Novedades trae la v619. **Wiki: actualizada.**
+
+**Efectos que tienes que conocer.**
+- Los objetos convertidos piden **menos** nivel, así que se pueden usar antes. Forjarlos y comprar los de set cuesta **entre 21 % y 47 % menos** (el que pasa de 1.200 a 620, casi la mitad), porque ese costo crece con el nivel que piden. El valor de venta, la reparación y las joyas de la tienda quedan igual (solo las joyas de Zafiro bajan un 11 % al vender).
+- Los conjuntos 7 a 10 de cada clase quedan separados por 80 niveles (380, 460, 540, 620) y la joyería de 70 en 70 al final; los saltos nuevos son más parejos que los viejos.
+- Un personaje por encima de 620 queda en 620.
+
+**Qué NO hace.** No toca la tabla de experiencia, el tope de las habilidades (600), los jefes de Hrímland ni los de Sericia, ni tokens, mercado o pagos. No mueve dinero ni toca llaves. La **Torre del Lago** sigue igual: sus pisos son de dificultad, no de nivel del jugador (su etiqueta «Nv 27–9916» no es un nivel que se pueda tener).
+
+**Lo que NO pude verificar.**
+- **Cuentas u objetos reales por encima de 620 en Render:** no sé si existen; la línea del registro te lo dirá al arrancar.
+- **La dificultad real de los pisos altos del Santuario** con equipo de nivel 620: los números cuadran, pero no jugué esos pisos.
+- **Chromebook e iPhone reales.**
+- Quien tenga el juego viejo en caché lo ve con los niveles viejos hasta que se actualice (se actualiza solo al abrir); el servidor convierte lo que ese juego le mande.
+
+**Cómo se probó.** Tabla de conversión (**395**), servidor real con partidas viejas y nuevas (**68**), pantalla (**52**) y navegador real contra el servidor real con una partida vieja de verdad (**29**). Además se repitió TODA la cadena de pruebas de la v618 contra la v619 (mercado y pagos, eventos y sorteo, jefes del norte, mundo, app Android, servidor): todo dio lo mismo que en la v618. Las que fallaron una vez se repitieron en las dos versiones y son intermitentes en las dos: la de topes del mercado (el oro regalado llega tarde al servidor), la del mercado de pagos (a veces no lee el QR o se corta por el límite de 12 operaciones por segundo) y la de Ragnarök sin filtros (falló una vez con el procesador cargado y pasó 3 de 3 en cada versión con el procesador tranquilo). Las 4 pruebas con fallos conocidos de antes (wiki en vivo, mercado de pagos, mercado 2 y mundo) fallan igual que en la v618.
+
+---
+
+## 1m · Los celestiales del Zodíaco: UN solo gigante para todos (v620)
+
+**Qué es.** Cambia el **servidor** (`raid.js` **NUEVO**, `world.js`, `market.js`, `server.js`), la **pantalla** (`play.html`, `world-client.js`) y la **wiki**. **Manual Deploy: SÍ** (por el servidor). El relay: **NO**. **Ojo: hay un archivo nuevo, `raid.js`; va en la raíz del repositorio, junto a `world.js`.**
+
+**1. Lo que pediste (28 dic).** Que los celestiales no sean una copia en cada teléfono: que sean UN solo jefe del servidor, que todos peleen contra el mismo cuerpo (en equipo), que el servidor calcule el daño y que el botín grande sea para uno solo. Eso hace esta versión para los celestiales del **mapa principal: Tauro (mayo), Leo (agosto) y Sagitario (diciembre)**.
+
+**2. Cómo queda.**
+- **Un solo cuerpo.** El celestial vive en el servidor, como los demás monstruos: misma posición, misma vida, mismas fases y mismos ataques para todos. Lo que le hace uno baja la barra de todos. Los jugadores lejanos solo reciben su estado (vida y si ya cayó); los cercanos lo ven moverse.
+- **Mismos ataques de la v618, pero decididos por el servidor:** persigue al que más daño le hace, tajo, onda, embestida, salto, barrera, charcos de veneno y absorción; y las fases al 85, 65, 45, 25 y 10 % (explosión con círculo rojo de aviso → huye 40 s inmune → vuelve más fuerte → furia final). El círculo rojo les aparece a todos los cercanos a la vez.
+- **Daño anotado por el servidor.** Cada jugador puede sumar hasta **1.200 de daño por segundo y 50.000 de ráfaga** (el mismo tope de los dragones). Los teléfonos ya no pueden inventar su parte: el sorteo usa solo lo que el servidor anotó.
+- **Reinicios.** El servidor guarda la pelea cada pocos segundos. Si lo reinicias (un deploy, por ejemplo) a mitad de la pelea, el celestial vuelve con su vida y el daño ya anotado. Si cae, no renace en la misma ventana.
+- **El premio no cambia (v618).** Cae → 30 s de espera → el servidor sortea **UN cofre mítica** entre los que pelearon (al menos 0,2 % de la vida y 1 minuto peleando); los que hicieron al menos 0,05 % reciben **cofre rara + experiencia**; **nadie recibe oro**; el chat global anuncia al ganador.
+- **Respaldo.** Si el servidor no tiene el jefe compartido (apagado, versión vieja, sin mundo) o el celestial es de Hrímland, el juego usa el modo anterior (v618) y todo sigue como antes.
+
+**3. Calendario.** Los celestiales siguen durmiendo hasta mayo de 2027 y cada uno despierta solo en el mes de su signo. El primero es **Tauro: 3 de mayo de 2027, 14:14 hora de RD** (105 millones de vida, 4 horas).
+
+**4. Ajustes (variables de Render, opcionales; si no las pones, quedan los valores de fábrica).**
+- `RAID_DPS` = daño por segundo que puede sumar cada jugador (fábrica 1200).
+- `RAID_BURST` = ráfaga inicial por jugador (fábrica 50000).
+- `RAID_DM` = multiplicador del daño del celestial a los jugadores (fábrica 1; con 0,5 pega la mitad).
+- `RAID_OFF=1` = apaga el jefe compartido (vuelve el modo local de la v618).
+
+**5. Wiki.** «Celestiales y dragones» explica el celestial compartido y Novedades trae la v620. **Wiki: actualizada.**
+
+**Qué NO hace (queda para las próximas versiones).** No cambia a Aries, Géminis, Capricornio y Acuario (Hrímland): siguen en el modo local de la v618 porque Hrímland todavía no tiene mundo del servidor. Tampoco los dragones del mes (el primero con sorteo, **Glacius el 8 de enero de 2027 a la 01:45 hora de RD**, sigue con el sistema de la v618: por eso la v618 tiene que estar en Render antes de esa fecha), ni Ragnarök, ni las Bestias Celestiales, ni las 12 reliquias. No mueve dinero, no toca tokens, mercado ni pagos.
+
+**Pendiente de tu respuesta.** Te pregunté si cada celestial despierta solo en el mes de su signo (**opción 1**, lo que está ahora) o si todos los de los mapas que ya existen despiertan desde mayo (**opción 2**). Si prefieres la 2, es un cambio chico en el calendario (`ZZ_SM`).
+
+**Lo que NO pude verificar.**
+- **Chromebook e iPhone reales.**
+- **El equilibrio real:** cuánto daño sacan los jugadores de nivel alto frente al tope de 1.200 por segundo, cuántos jugadores hacen falta para bajar 105 millones de vida y cuánto quita cada explosión. Los números salen de la v618; no los jugué con gente real. Se ajustan con `RAID_DPS`, `RAID_BURST` y `RAID_DM` sin subir código.
+- **Muchos jugadores reales a la vez:** simulé 300 alrededor del celestial en el servidor (cada paso de 100 ms tarda una fracción de milisegundo) y probé 5 navegadores reales; no hay una prueba con cientos de teléfonos.
+- **La pelea a la hora real:** usé un reloj falso. El primer celestial real despierta el 3 de mayo de 2027.
+
+**Cómo se probó.** El módulo del celestial con reloj falso y jugadores de mentira (**99 bien · 0 mal**), el mundo real con jugadores conectados (**26 bien · 0 mal**), el mundo real junto con el sorteo real (**24 bien · 0 mal**), cinco navegadores reales contra el servidor real (**33 bien · 0 mal**), los topes reales con reinicio del servidor en plena pelea (**10 bien · 0 mal**), el respaldo con el jefe apagado (**7 bien · 0 mal**) y 300 jugadores simulados (**cada paso del servidor (de 100 ms) tardó en promedio menos de 0,1 ms y, en el peor caso, menos de 10 ms**). Batería de regresión completa (todo lo de la v619 repetido contra el código nuevo, 63 grupos de pruebas con servidor y navegadores reales): sin fallas nuevas. Las únicas fallas que salen son las mismas que ya daban en la v618 y la v619 y no tienen que ver con esta versión: 2 del sorteo con jugadores de nivel 700 y 1000 (por encima del tope 620), 1 de la wiki (cuenta 18 filas donde esperaba 17), 1 y 2 del mercado de objetos (un aviso de espera de 24 horas de una wallet nueva y un botón «Comprar») y 2 del mundo en PC (esperan versiones viejas del cliente).
+
+---
+
+## 1n · Subir de nivel cuesta más después del nivel 8, y una perilla para la vida de los celestiales (v621)
+
+**Qué es.** Cambia el **servidor** (`economy.js`, `market.js`), la **pantalla** (`play.html`) y la **wiki** (`wiki.js`, `wiki-data.js`). **Manual Deploy: SÍ** (por el servidor). El relay: **NO**. No hay archivos nuevos.
+
+**1. Lo que pediste (28 dic).** Que cueste más subir de nivel después del nivel 8. Hasta el 8 todo queda como estaba; del 9 en adelante cada nivel pide más muertes.
+
+**2. Cómo queda.**
+- Las muertes por nivel de la tabla de antes se multiplican por un factor que vale **×1 hasta el nivel 8** y sube poco a poco (el mismo aumento cada vez que el nivel se duplica) hasta **×2 en el nivel 620**: +21 % en el nivel 20, +42 % en el 50, +58 % en el 100, +74 % en el 200 y +100 % en el 620.
+- **Muertes por nivel** (contra criaturas de tu nivel, sin bonos): 1 a 5: ≈ 30 a 55 · 8: ≈ 100 · 10: ≈ 140 · 20: ≈ 360 · 30: ≈ 590 · 50: ≈ 920 · 100: ≈ 1.420 · 200: ≈ 1.910 · 300: ≈ 2.220 · 600: ≈ 2.820 · 620: ≈ 2.850. Antes, en el 620 eran ≈ 1.420.
+- **El camino completo**, a 6 muertes por minuto: al nivel 20 ≈ 10 h (antes 10), al 50 ≈ 60 h (antes 50), al 100 ≈ 230 h (antes 160), al 200 ≈ 690 h (antes 440), al 300 ≈ 1.270 h (antes 760), al 620 ≈ 3.550 h (antes 1.940). Un solo nivel en el 620 pasa de ≈ 4,0 h a ≈ 7,9 h.
+- **Cómo se hace.** Baja la XP por muerte de las criaturas de más de 8 niveles. **Lo que pide cada nivel no cambia**, así que los niveles que ya tienen los jugadores se quedan, y los premios que son una parte del nivel (misiones, jefes, celestiales) valen lo mismo.
+- **Servidor.** `economy.js` lleva la misma curva y su tope anti-trampas de XP por hora la usa: baja en proporción y sigue dejando pasar a quien juega normal.
+
+**3. Perilla nueva de Render: `RAID_HP_MUL`.** Multiplica la vida de los celestiales del **servidor** (Tauro, Leo y Sagitario) sin tocar el código. De fábrica vale **1** (igual que antes: Tauro 105 millones, Leo 120 y Sagitario 140). Acepta de 0,01 a 10; `0,5` = la mitad, `2` = el doble. Se lee al arrancar el servidor y vale para los celestiales que despiertan después; **no la cambies mientras hay uno vivo**. Hrímland (Aries, Géminis, Capricornio y Acuario) no cambia. Para ver si el servidor la leyó, el registro dice `[raid] vida de los celestiales del servidor ×…` (solo cuando no vale 1). Con la vida de fábrica y el tope de daño de 1.200 por segundo hacen falta unas 24 horas-jugador para bajar a Tauro: si ves que con pocos jugadores no cae, baja la perilla; si cae demasiado fácil, súbela. El daño por segundo se afina con `RAID_DPS` (v620).
+
+**4. Dos avisos viejos.** Dos mensajes del juego que nombraban a otra aplicación (el mercado de jugadores y transferir gemas cuando no hay sesión) ahora dicen «tu cuenta». No cambian nada más.
+
+**5. Wiki.** «Farmeo, oro y botín» trae la tabla nueva y su explicación, la XP base de los enemigos de la tabla sale de la curva nueva (Esqueleto 36→33, Gárgola 40→35, Espectro 45→38, Demonio cornudo 50→41, Súcubo 59→46, Archidemonio 65→50), la regla de XP del Submundo quedó corregida (decía 1/700 del nivel, de antes de la v451) y Novedades trae la v621. **Wiki: actualizada.**
+
+**Si quieres otra cifra.** Dime desde qué nivel y cuánto más cuesta al llegar al 620 (por ejemplo «desde el 8, ×1,5» o «el triple»). Es un solo número en la curva: se reconstruye todo y se vuelven a correr las pruebas.
+
+**Qué NO hace.** No toca el equipo, la joyería ni las tiendas (las tiendas solo venden equipo hasta el nivel 90, así que sus precios no cambian con el tope 620), ni los premios de misiones, jefes y celestiales, ni Hrímland ni Sericia. Los dragones elementales no aparecen en el mapa (están apagados en el código desde hace tiempo): no hay nada que compensar en ellos.
+
+**Lo que NO pude verificar.**
+- **Chromebook e iPhone reales.**
+- **Las horas por nivel:** son una cuenta a 6 muertes por minuto; no las medí jugando.
+- **El efecto en los jugadores:** cuántos siguen jugando con la curva nueva y cómo se siente el farmeo al lado de los premios fijos (misiones diarias, cacería: valen lo mismo, pero ahora matar da menos).
+- **El equilibrio real de los celestiales:** cuánto daño sacan los héroes de verdad frente al tope de 1.200 por segundo y cuántos jugadores hacen falta; por eso existe la perilla.
+
+**Cómo se probó.** La curva del juego contra la del servidor y contra los textos, en todos los puntos de la escala, del nivel 0,5 al 1.300 (**122 bien · 0 mal**); el tope anti-trampas del servidor real (**4958 bien · 0 mal**); la perilla de la vida, con valores raros y con el celestial del mundo real (**166 bien · 0 mal**); un navegador real midiendo cuántas muertes cuesta de verdad subir cada nivel con las funciones del juego (**42 bien · 0 mal**); la wiki en un navegador real (**20 bien · 0 mal**); y la cadena de regresión completa de la v620 sobre el árbol nuevo (**Batería de regresión completa (todo lo de la v620 repetido contra el código nuevo, 68 grupos de pruebas con servidor y navegadores reales): sin fallas nuevas. Las únicas fallas que salen son las mismas que ya daban en la v618, la v619 y la v620 y no tienen que ver con esta versión: 2 del sorteo con jugadores de nivel 700 y 1000 (por encima del tope 620), 1 de la wiki (cuenta 18 filas donde esperaba 17), 1 y 2 del mercado de objetos (un aviso de espera de 24 horas de una wallet nueva y un botón «Comprar») y 2 del mundo en PC (esperan versiones viejas del cliente). Tres pruebas dieron en esa corrida un resultado distinto al de la v620 y se repitieron en las mismas condiciones sobre la v620 sin tocar y sobre la v621: la del jefe compartido en el mundo real falla a veces por un monstruo común que le pega a un jugador de prueba (4 de 12 corridas con la v620 y 5 de 12 con la v621, siempre por ese motivo), la del mercado de objetos se cortó una vez también con la v620 y con la v621 dio lo de siempre (79 buenas y 1 mala), y la de gemas, mascotas y boletos dio lo de siempre en las dos (15 buenas y 2 malas).**).
+
+---
+
+## 1o · Los celestiales despiertan con las réplicas del Gran Temblor: uno cada mes, a las 9 p. m. (v622)
+
+**Qué es.** Cambia el **servidor** (`market.js`, `raid.js`), la **pantalla** (`play.html`) y la **wiki** (`wiki.js`). **Manual Deploy: SÍ** (por el servidor). El relay: **NO**. No hay archivos nuevos. **Reemplaza** la regla de la v618 («cada celestial en el mes de su signo, desde mayo de 2027»). Este paquete trae todo lo de la v618 a la v621: súbelo una sola vez.
+
+**1. Lo que pediste (29 dic).** Empezar el día del terremoto, que los celestiales despierten con las réplicas, a las 9 p. m. (la hora con más jugadores conectados) y uno cada mes.
+
+**2. Cómo queda.**
+- Los centinelas del Zodíaco **duermen hasta el Gran Temblor**: 21 de julio de 2027, a las 12:00 del día, hora de RD. Es el mismo instante en que el juego abre el mar y tiembla la pantalla.
+- Esa misma noche, a las **9:00 p. m. (hora de RD)**, despierta el primero: **Leo**. Desde ahí despierta **uno cada mes, siempre a las 9:00 p. m.**, y pelea **4 horas** (hasta la 1:00 a. m.).
+- **Orden:** Leo, Sagitario, Capricornio, Acuario, Aries, Tauro, Géminis, y vuelve a empezar con Leo (la vuelta completa son 7 meses). Cáncer, Virgo, Libra, Escorpio y Piscis siguen dormidos hasta que tengan su mapa.
+- **Los primeros doce despertares:**
+  - **21 de julio de 2027** · Leo · mapa principal (Círculo Zodiacal)
+  - **18 de agosto de 2027** · Sagitario · mapa principal (Círculo Zodiacal)
+  - **20 de septiembre de 2027** · Capricornio · Hrímland (norte)
+  - **22 de octubre de 2027** · Acuario · Hrímland (norte)
+  - **2 de noviembre de 2027** · Aries · Hrímland (norte)
+  - **4 de diciembre de 2027** · Tauro · mapa principal (Círculo Zodiacal)
+  - **5 de enero de 2028** · Géminis · Hrímland (norte)
+  - **10 de febrero de 2028** · Leo · mapa principal (Círculo Zodiacal)
+  - **17 de marzo de 2028** · Sagitario · mapa principal (Círculo Zodiacal)
+  - **19 de abril de 2028** · Capricornio · Hrímland (norte)
+  - **22 de mayo de 2028** · Acuario · Hrímland (norte)
+  - **1 de junio de 2028** · Aries · Hrímland (norte)
+- El día del mes es el de siempre (1 + 2 × el número del signo, o el día siguiente), salvo la noche del terremoto (día 21). La hora ya no se sortea: siempre 9:00 p. m.
+- **No cambia:** la vida de cada celestial (100 a 150 millones), el sorteo del cofre mítica, los cofres raros, la experiencia y que nadie recibe oro. Los dragones del mes siguen como siempre.
+
+**3. Avisos.** Diez minutos antes: «En N min llega una réplica del Gran Temblor y despertará …». Al despertar: «¡RÉPLICA DEL GRAN TEMBLOR! La tierra vuelve a temblar y … despierta en …»; la pantalla tiembla unos 3 segundos y el celular vibra. Quien entra cuando ya empezó ve «despertó con una réplica del Gran Temblor» (sin temblor). El chat global del servidor anuncia lo mismo. En los dos textos del Astillero «El mar despertó» se añade: «Y las réplicas siguen: cada mes, de noche, despierta un centinela de piedra del Zodíaco.»
+
+**4. Wiki.** «Celestiales y dragones» trae la nota nueva y la tabla «Los primeros doce despertares» (sale del código real, no está escrita a mano). Novedades trae la v622 arriba, y las entradas viejas de la v618 y la v620 ya no dicen «mayo de 2027». **Wiki: actualizada.**
+
+**Cosas que salen de este calendario y conviene que sepas.**
+- **Tres meses seguidos solo en el norte:** septiembre, octubre y noviembre de 2027 (Capricornio, Acuario y Aries) despiertan en Hrímland; el mapa principal no tiene celestial esos meses.
+- **Coincidencias con los dragones:** en los cuatro años y medio que revisé coinciden 2 veces: Leo del 10 de febrero de 2028 (9:00 p. m.) con el dragón Glacius, que empieza a las 5:29 p. m.; Capricornio del 20 de marzo de 2031 (9:00 p. m.) con el dragón Ignarax, que empieza a las 11:22 p. m. No lo cambié porque no lo pediste; si prefieres que no coincidan, dímelo y muevo uno de los dos.
+- **Cada mes hay uno, pero no todos los meses son del mismo mapa.** Ver la lista de arriba.
+
+**Si quieres otro orden.** El orden es una lista corta (`ZZ_ROT`) que vive en dos archivos (`market.js` y `play.html`). Dime el orden que quieres y se cambia en los dos, se reconstruye todo y se vuelven a correr las pruebas.
+
+**Qué NO hace.** No toca la vida ni los premios de los celestiales, ni los dragones, ni la experiencia, ni el momento del Gran Temblor, ni los cinco celestiales que todavía no tienen mapa.
+
+**Lo que NO pude verificar.**
+- **Chromebook e iPhone reales:** el temblor de pantalla y la vibración los probé en un navegador de prueba, no en un celular de verdad.
+- **El servidor real de Render con el reloj de 2027:** lo probé con servidores locales y un reloj falso; hasta que llegue la fecha no se puede ver de verdad.
+- **Cuántos jugadores hay conectados a las 9 p. m.:** esa hora la dijiste tú; no tengo cómo medirlo.
+- **Celulares muy lentos:** el juego avanza por cuadros; en mi prueba, con la máquina ocupada al 100 %, el aviso de la réplica tardó más de lo que la prueba esperaba. En un celular normal no debería notarse, pero no lo pude comprobar.
+- **Hrímland en tu servidor:** en mi prueba, al entrar a Hrímland el juego marca «versión distinta» y se recarga solo una o dos veces. Pasa igual en la v617, la v621 y esta (no lo causa esta versión) y no pude comprobar si en tu servidor real pasa igual. Si te pasa, avísame.
+
+**Cómo se probó.** El calendario real del servidor y el texto real del juego, en los dos mapas, en miles de momentos (**28 bien · 0 mal**); el sorteo y el calendario (**87 bien · 2 mal**; las 2 que fallan son las de siempre, jugadores de nivel 700 y 1000, por encima del tope 620); un navegador real con los avisos, el temblor de pantalla y el cierre de la 1:00 a. m. (**24 bien · 0 mal**; una vez dio 23·1 por un error de medición de la propia prueba y la hice exacta); el círculo del mapa principal no se mueve con el terremoto (**5 bien · 0 mal**); el celestial del servidor (**módulo del jefe 100 bien · 0 mal; mundo real con el sorteo 24 bien · 0 mal; perilla de la vida 167 bien · 0 mal**); la wiki en un navegador real (**34 bien · 0 mal**); y la cadena de regresión completa (la de la v621 más las pruebas nuevas de esta versión) sobre el árbol nuevo (**56 pasos dan lo mismo que en la v621 y lo nuevo da 0 mal; las pruebas de topes y de respaldo del jefe compartido las repetí aparte (10 bien · 0 mal y 7 bien · 0 mal) porque en la cadena mis scripts apuntaban a la fecha vieja; las únicas fallas son las que ya existían antes de esta versión: sorteo de nivel 700 y 1000 (2 mal), jefe compartido en el mundo real (1 mal que a veces sale), wiki en vivo (1 mal), compra y venta Karavan (1 y 2 mal, que cambian de una corrida a otra) y mundo en PC (2 mal)**).
+
+---
+
 ---
 
 ## 2 · Mercado USDT con garantía

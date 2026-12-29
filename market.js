@@ -124,7 +124,7 @@ const dayKey=()=>new Date(Date.now()-4*36e5).toISOString().slice(0,10);
 ops['dq.claim']=(u,m)=>{const a=E.acct(u),d=int(m.d,0,3,0),day=dayKey();const q=(a.dq&&a.dq.day===day)?a.dq:(a.dq={day,n:0});if(q.n>=4)return{e:'Ya cobraste las 4 misiones de hoy'};q.n++;S.dirty();
  let key=-1;if(Math.random()<DQKS[d]){const rl=DQRS[d];let pk=Math.random()*100,k=0;for(let j=0;j<rl.length;j++){if(pk<rl[j]){k=j;break}pk-=rl[j]}key=k;E.deliver(u,{prov:{pk:'kl'+(k+1),q:1},note:'🗝️ Llave '+KNMS[k]+' recibida'})}
  return{ok:1,key}};
-const RMS=[1,1.6,2.4,3.5],CFS=[{t:0,li:[0,1],w:[.85,.14,.01,0]},{t:1,li:[2,3],w:[.6,.3,.09,.01]},{t:2,li:[4,5],w:[.35,.4,.2,.05]},{t:3,li:[6,6,7],w:[.1,.4,.4,.1]},{t:3,li:[7,8],w:[0,.2,.5,.3]},{t:4,li:[9],w:[0,0,.4,.6]}],EQLS=[50,75,100,150,200,300,500,700,1000,1200];
+const RMS=[1,1.6,2.4,3.5],CFS=[{t:0,li:[0,1],w:[.85,.14,.01,0]},{t:1,li:[2,3],w:[.6,.3,.09,.01]},{t:2,li:[4,5],w:[.35,.4,.2,.05]},{t:3,li:[6,6,7],w:[.1,.4,.4,.1]},{t:3,li:[7,8],w:[0,.2,.5,.3]},{t:4,li:[9],w:[0,0,.4,.6]}],EQLS=require('./escala.js').ESC620.EQ;
 function setStS(it,m){const sl=it.sl,K=it.k;if(sl==0)it.dm=Math.round(5*m);else if(sl==1)it.hp=Math.round(8*m);else if(sl==2){it.hp=Math.round(4*m);it.dm=Math.round(1*m)}else if(sl==3){it.dm=Math.round(2*m);it.hp=Math.round(2*m)}else if(sl==4)it.hp=Math.round(5*m);else if(sl==5)it.sp=Math.round(2*m);else{if(K==2||K==4||K==6)it.mp=Math.round(8*m);else{it.hp=Math.round(3*m);if(K==0)it.gd=Math.round(4*m)}}}
 ops['chest.open']=(u,m)=>{const c=int(m.c,0,5,0),a=E.acct(u);if(E.avail(a,'prov','cf'+(c+1))<1)return{e:'No tienes ese cofre'};if(E.avail(a,'prov','kl'+(c+1))<1)return{e:'Necesitas la llave '+KNMS[c]};
  const d=CFS[c],ck=int(m.k,0,7,-1),sl=Math.floor(Math.random()*7),k=(ck>=0&&Math.random()<.6)?ck:Math.floor(Math.random()*8),li=d.li[Math.floor(Math.random()*d.li.length)];let x=Math.random(),r=0;for(let i=0;i<4;i++){r=i;if(x<d.w[i])break;x-=d.w[i]}
@@ -205,17 +205,114 @@ ops['trade.ok']=(u,m)=>{const t=trGet(u,m);if(!t||t.st!=='open')return{e:'El tra
  try{for(const [f2,t2,s2] of [[t.a,t.b,t.sa],[t.b,t.a,t.sb]])if(Object.keys(s2.prov||{}).length)console.log('[trade]',f2,'->',t2,JSON.stringify(s2.prov))}catch(x){}
  trPush(t,'done');return{ok:1,done:1}};
 
-/* ---------- ZODÍACO: recompensa por participar en la derrota de un centinela (verifica calendario y daños compartidos) ---------- */
+/* v618 · SORTEO DE UN SOLO GANADOR · ZODÍACO Y DRAGÓN DEL MES
+   El botín grande es para UNO solo. Cuando el servidor ve que el centinela (o el dragón) cayó, espera EVG (para que lleguen los últimos daños) y SORTEA entre los
+   jugadores que de verdad pelearon (mínimo EV_MIN_DRAW de la vida total y presencia de 1 min antes de la caída; SIN pesos por daño, nivel ni orden, igual que los
+   mini-jefes; un boleto por jugador aunque tenga varios personajes). Lo hace SOLO, con un reloj propio (evTick): no depende de que nadie «reclame»,
+   así que paga aunque los jugadores se hayan desconectado. Zodiaco: ganador = cofre MÍTICO; los demás = cofre RARO. Dragón: ganador = ❤️‍🔥 Corazón de dragón
+   (las Escamas siguen siendo de todos y las da el juego). Todos los que pelearon (mínimo EV_MIN_CLAIM) reciben experiencia, creada por el servidor
+   (entrega con «xp»). NADIE recibe oro, ni el ganador ni los demás. El resultado queda en ECO.evw[evento] = {fall, drawn, done, u, nm, n, p:{personaje:xp}}: repetirlo NO repite el premio.
+   Los daños solo se aceptan DENTRO del calendario del evento y dejan de subir 10 s después de la caída (dragonRule): nadie llega con el daño ya hecho. */
 const h32=n=>{n=Math.imul(n^61,0x9e3779b1)^(n>>>15);n=Math.imul(n^(n>>>13),0x85ebca6b);return(n^(n>>>16))>>>0};
 const drh=st=>{let n=0;for(let i=0;i<st.length;i++)n=Math.imul(n^st.charCodeAt(i),16777619)>>>0;return h32(n)};
-const ZZW=4*3600e3,ZZHP=i=>1e8+5e6*i;
-ops['zz.claim']=(u,m)=>{const key=String(m.k||''),mt=/^Z(\d+)-(\d{4})-(\d{1,2})$/.exec(key);if(!mt)return{e:'Evento no válido'};const i=+mt[1],y=+mt[2],mo=+mt[3]-1;if(![0,1,2,4,8,9,10].includes(i)||mo<0||mo>11||int(m.i,0,11,-1)!==i)return{e:'Evento no válido'};
- const day=1+i*2+drh('zd'+key)%2,hr=13+drh('zh'+key)%10,mi=drh('zm'+key)%60,start=Date.UTC(y,mo,day,hr,mi,0),t=now();if(t<start||t>start+ZZW+15*60e3)return{e:'Ese evento ya no está activo'};
- const a=E.acct(u);a.zzc=a.zzc||{};if(a.zzc[key])return{e:'Ya reclamaste este evento'};const hp=ZZHP(i);let tot=0,mine=0;const seen=new Set();
- for(const id in col('dragon')){const d=col('dragon')[id];if(!d||d.ev!==key||typeof d.u!=='string'||id!==key+'_'+d.u||seen.has(d.u)||!Object.prototype.hasOwnProperty.call(S.ECO.acc,d.u)||!S.ECO.acc[d.u].nm)continue;seen.add(d.u);const v=Math.min(hp,Math.max(0,+d.d||0));tot+=v;if(d.u===u)mine=v}
- if(tot<hp)return{e:'El centinela aún no ha caído'};if(mine<hp*.0005)return{e:'Tu daño fue muy bajo para recibir recompensa'};
- a.zzc[key]=1;S.dirty();const sh=mine/hp,p5=Math.min(.3,.01+sh*12),p4=Math.min(.5,.1+sh*30),x=Math.random(),c=x<p5?5:x<p5+p4?4:3;   // quien más aporta, más probabilidad de un cofre mejor (siempre con azar)
- E.deliver(u,{prov:{pk:'cf'+(c+1),q:1},note:'📦 Cofre '+KNMS[c]+' del Zodiaco'});return{ok:1,c}};
+const crypto=require('crypto'),rndInt=n=>crypto.randomInt?crypto.randomInt(n):Math.floor(Math.random()*n);
+const ZZW=4*3600e3,ZZHP=i=>1e8+5e6*i,ZZA_ALL=[0,1,2,4,8,9,10],ZZNM=['Aries','Tauro','Géminis','Cáncer','Leo','Virgo','Libra','Escorpio','Sagitario','Capricornio','Acuario','Piscis'];
+/* v622 · decisión de Rick (29-dic-2026), reemplaza la de la v618 (desde el 1-may-2027 y solo en el mes de su signo): los centinelas duermen hasta el GRAN TEMBLOR
+   (21-jul-2027, 12:00 hora de RD = 16:00 UTC: el mismo instante en que el juego abre el mar y tiembla la pantalla) y despiertan como RÉPLICAS del terremoto:
+   UNO CADA MES, siempre a las 9:00 p. m. hora de RD (= 01:00 UTC del día siguiente; hora fuerte, con más jugadores conectados) y durante 4 horas.
+   El primero despierta la misma noche del terremoto (21-jul-2027, 9 p. m.) y desde ahí le toca a uno cada mes, en el orden del zodíaco (ZZ_ROT):
+   Leo, Sagitario, Capricornio, Acuario, Aries, Tauro, Géminis, y vuelve a empezar (hoy solo existen esos 7; Cáncer, Virgo, Libra, Escorpio y Piscis duermen hasta sus mapas).
+   zzRot(año, mes 0-11) = el signo que despierta ese mes (-1 antes del terremoto). El día del mes es 1+2·i+hash%2, salvo la noche del terremoto (día 21).
+   La misma tabla y la misma hora están en el juego (play.html, zzEvAt): para cambiar el orden hay que cambiar ZZ_ROT en AMBOS archivos. */
+const ZZ_FROM=Date.UTC(2027,6,21,16,0,0),ZZ_ROT=[4,8,9,10,0,1,2],zzRot=(y,mo)=>{const k=(y-2027)*12+mo-6;return k<0?-1:ZZ_ROT[k%7]};
+const DRHP=1e8,DRDUR=(600+14+14400+14+100+60)*1000;   /* igual que el juego: sobrevuelo 300 s (600 s en Navidad), DESC=14, FIGHT=14400, UPT=14, LEAVE=100 */
+const EVG=process.env.EV_DRAW_GRACE_MS!=null&&process.env.EV_DRAW_GRACE_MS!==''&&+process.env.EV_DRAW_GRACE_MS>=0?+process.env.EV_DRAW_GRACE_MS:30000;
+const EV_MIN_CLAIM=.0005,EV_MIN_DRAW=+process.env.EV_MIN_DRAW>0?+process.env.EV_MIN_DRAW:.002,EV_PRES=60e3,EV_FREEZE=10e3,EV_XPK=2.4,EV_XPMAX=.5,EV_TAIL=15*60e3;
+function zzEvWin(key){key=String(key);const mt=/^Z(\d+)-(\d{4})-(\d{1,2})$/.exec(key);if(!mt)return null;const i=+mt[1],y=+mt[2],mo=+mt[3]-1;
+ if(!ZZA_ALL.includes(i)||mo<0||mo>11||y<2026||y>2100||key!=='Z'+i+'-'+y+'-'+(mo+1))return null;
+ const day=(y===2027&&mo===6)?21:1+i*2+drh('zd'+key)%2,start=Date.UTC(y,mo,day,25,0,0);   /* v622 · hora 25 = 01:00 UTC del día siguiente = 21:00 hora de RD del día «day»; la noche del terremoto es el 21-jul-2027 */
+ if(start<ZZ_FROM||zzRot(y,mo)!==i)return null;return{z:1,i,key,start,end:start+ZZW,hp:ZZHPR(i),nm:ZZNM[i]}}
+function drgEvWin(key){key=String(key);const mt=/^(\d{4})-(\d{1,2})(?:s([12]))?$/.exec(key);if(!mt)return null;const y=+mt[1],mo=+mt[2]-1,sl=mt[3]?+mt[3]:0;
+ if(mo<0||mo>11||y<2026||y>2100||key!==y+'-'+(mo+1)+(sl?'s'+sl:''))return null;
+ let start=Date.UTC(y,mo,1+sl*9+drh('d'+key)%9,drh('h'+key)%24,drh('m'+key)%60,0);if(y==2026&&mo==11&&sl==0)start=Date.UTC(2026,11,25,20,0,0)-600e3;   /* Navidad 2026: 25-dic 16:00 hora de RD, con 10 min de sobrevuelo */
+ return{z:0,i:-1,key,start,end:start+DRDUR,hp:DRHP,nm:drh('k'+key)%2?'Glacius':'Ignarax'}}
+const evWindow=key=>zzEvWin(key)||drgEvWin(key);
+/* v620 · centinelas que viven en el mundo compartido del servidor: los del mapa principal (Tauro, Leo y Sagitario). Los de Hrímland siguen en el modo local. */
+const RAID_SIGNS=[1,4,8];
+/* v621 · perilla de Render RAID_HP_MUL: multiplica la vida de los celestiales del SERVIDOR (Tauro, Leo y Sagitario) sin tocar el código. 1 = como está (105, 120 y 140 millones); 0,5 = la mitad; 2 = el doble (de 0,01 a 10; acepta coma o punto: 0,5 = 0.5).
+   Los de Hrímland no cambian (el juego calcula su vida). Se lee al arrancar y vale para las ventanas que empiezan después: no la cambies mientras hay un celestial vivo. */
+const RAIDHPM=(()=>{const v=parseFloat(String(process.env.RAID_HP_MUL||'').replace(',','.'));return v>0?Math.min(10,Math.max(.01,v)):1})(),ZZHPR=i=>RAID_SIGNS.includes(i)?Math.round(ZZHP(i)*RAIDHPM):ZZHP(i);
+S.raidHpMul=RAIDHPM;if(RAIDHPM!==1){try{console.log('[raid] vida de los celestiales del servidor ×'+RAIDHPM+' (RAID_HP_MUL)')}catch(e){}}
+const evDe=W=>(W.z?'del centinela ':'del dragón ')+W.nm;
+const announce=t=>{try{S.sysMsg&&S.sysMsg(t)}catch(e){}};
+const evLog=t=>{try{S.log&&S.log('[sorteo] '+t)}catch(e){}};
+const evStore=()=>S.ECO.evw=(S.ECO.evw&&typeof S.ECO.evw==='object')?S.ECO.evw:{};
+S.zzActive=t=>{t=t||now();return evCands(t).filter(W=>W.z&&RAID_SIGNS.includes(W.i)&&t>=W.start&&t<W.end)};   /* v620 */
+function evCands(t){const d=new Date(t),y=d.getUTCFullYear(),mo=d.getUTCMonth(),out=[];
+ for(const [yy,mm] of [[y,mo],[mo?y:y-1,(mo+11)%12]]){for(let sl=0;sl<3;sl++)out.push(drgEvWin(yy+'-'+(mm+1)+(sl?'s'+sl:'')));for(const i of ZZA_ALL)out.push(zzEvWin('Z'+i+'-'+yy+'-'+(mm+1)))}
+ return out.filter(Boolean)}
+/* nombre del personaje: el nombre reservado (nm) si lo tiene y, si no, el de su partida guardada (pn) — en el servidor real casi todos tienen solo «pn» */
+const evName=u=>{const a=S.ECO.acc[u];return a?String(a.nm||a.pn||'').slice(0,24):''};
+function evRows(W){let tot=0;const rows=[],map=new Map();   /* daño de cada personaje real (con nombre), sin repetidos, nunca más que la vida total */
+ const add=(id,d)=>{if(!d||d.ev!==W.key||typeof d.u!=='string'||id!==W.key+'_'+d.u||map.has(d.u)||!Object.prototype.hasOwnProperty.call(S.ECO.acc,d.u)||!evName(d.u))return;
+  const v=Math.min(W.hp,Math.max(0,+d.d||0));tot+=v;const r=[d.u,v,+d.f||0];rows.push(r);map.set(d.u,r)};
+ /* v620: si el jefe es el cuerpo compartido del servidor (raid.js), SU anotación es la única que cuenta: es el daño que de verdad le entró (los celulares no pueden falsearlo ni sumarlo) */
+ try{const rd=W.z&&S.world&&S.world.raid&&S.world.raid();if(rd&&rd.has(W.key)){const o=rd.docs(W.key);for(const id in o)add(id,o[id]);return{tot,rows,map}}}catch(e){evLog('raid filas: '+e.message)}   /* con jefe compartido NO se suma lo que escriban los celulares: solo cuenta lo que el servidor anotó */
+ const D=col('dragon');for(const id in D)add(id,D[id]);
+ return{tot,rows,map}}
+function evXp(u,sh){const a=E.acct(u),lv=Math.max(1,a.lv|0);if(lv>=E.CFG.lvMax)return 0;return Math.max(0,Math.round(E.xpNeed(lv)*Math.min(EV_XPMAX,EV_XPK*Math.max(0,sh))))}
+function evPay(u,W,win,sh){   /* entrega el premio por el canal de entregas del servidor (también llega si el jugador está desconectado) */
+ const xp=evXp(u,sh),tx=xp>0?' · +'+nf(xp)+' XP':'';let d,c;
+ if(W.z){c=win?5:2;d={prov:{pk:'cf'+(c+1),q:1},note:(win?'🏆 ¡GANASTE el sorteo del botín grande '+evDe(W)+'! ':'📦 Por tu parte en la batalla: ')+'Cofre '+KNMS[c]+' del Zodiaco'+tx}}
+ else if(win)d={prov:{pk:'dco',q:1},note:'🏆 ¡GANASTE el sorteo del botín grande '+evDe(W)+'! ❤️‍🔥 Corazón de dragón'+tx};
+ else d={note:'🐲 Por tu parte en la caída '+evDe(W)+tx};
+ if(xp>0)d.xp=xp;E.deliver(u,d);return{c,xp}}
+/* 'no' = aún no cayó · 'wait' = cayó, falta el plazo EVG · 'done' = ya se sorteó y se pagó a todos */
+function evSettle(W,t,R){
+ const st=evStore();let ev=st[W.key];if(ev&&ev.done)return{st:'done',ev};
+ R=R||evRows(W);if(R.tot<W.hp)return{st:'no'};
+ if(!ev){ev=st[W.key]={};for(const k of Object.keys(st))if(k!==W.key&&t-(+st[k].fall||0)>40*864e5)delete st[k]}
+ if(!ev.fall){ev.fall=t;S.dirty()}
+ const left=ev.fall+EVG-t;if(left>0)return{st:'wait',left};
+ const hp=W.hp;
+ if(!ev.drawn){   /* el sorteo se hace UNA sola vez y se guarda antes de pagar: si algo falla a medias, no se vuelve a sortear */
+  const byP=new Map();for(const r of R.rows){if(r[1]<hp*EV_MIN_DRAW||!(r[2]>0)||r[2]>ev.fall-EV_PRES)continue;const p=E.prim(r[0]),o=byP.get(p);if(!o||r[1]>o[1])byP.set(p,r)}   /* un boleto por jugador: gana el personaje que más peleó */
+  const el=[...byP.keys()].sort(),pw=el.length?el[rndInt(el.length)]:'',wr=pw?byP.get(pw):null;
+  ev.u=wr?wr[0]:'';ev.nm=wr?evName(wr[0]):'';ev.n=el.length;ev.drawn=t;ev.p={};S.dirty()}
+ for(const r of R.rows){if(r[1]<hp*EV_MIN_CLAIM)continue;const ua=E.acct(r[0]);ua.zzc=ua.zzc||{};if(ua.zzc[W.key])continue;
+  try{ev.p[r[0]]=evPay(r[0],W,r[0]===ev.u?1:0,r[1]/hp).xp;ua.zzc[W.key]=1}catch(x){evLog('error pagando a '+r[0]+': '+x.message)}}
+ ev.done=t;S.dirty();
+ if(ev.u){announce('🏆 '+ev.nm+' ganó el botín grande '+evDe(W)+' (sorteo entre '+ev.n+' jugador'+(ev.n==1?'':'es')+' que pelearon).');evLog(W.key+': ganó '+ev.nm+' ('+ev.u+') entre '+ev.n+' jugadores; '+R.rows.length+' personajes con daño; pagados '+Object.keys(ev.p).length)}
+ else evLog(W.key+': nadie reunió los requisitos del sorteo ('+R.rows.length+' personajes con daño; pagados '+Object.keys(ev.p).length+')');
+ return{st:'done',ev}}
+function evClaim(u,W,v2){   /* el jugador pide su resultado (si el servidor aún no sorteó, lo hace cuando toca) */
+ const t=now(),a=E.acct(u);a.zzc=a.zzc||{};
+ if(t<W.start||t>W.end+EV_TAIL+EVG+60e3)return{e:'Ese evento ya no está activo'};
+ const R=evRows(W),dn=evStore()[W.key],mine=R.map.has(u)?R.map.get(u)[1]:0,noF=W.z?'El centinela aún no ha caído':'El dragón aún no ha caído';
+ if(!(dn&&dn.done)&&R.tot<W.hp)return{e:noF};
+ const low={e:'Tu daño fue muy bajo para recibir recompensa'};
+ if(mine<W.hp*EV_MIN_CLAIM&&!(dn&&dn.u===u))return low;
+ const s=evSettle(W,t,R);if(s.st==='no')return{e:noF};
+ if(s.st==='wait')return v2?{wait:Math.ceil(s.left/1000)}:{e:noF};   /* los clientes viejos reintentan solos con ese texto */
+ const ev=s.ev,win=ev.u===u,paid=win||(ev.p&&ev.p[u]!=null);if(!paid)return low;
+ ev.ack=ev.ack||{};const first=!ev.ack[u];if(first){ev.ack[u]=1;S.dirty()}
+ if(!first&&!v2)return{e:'Ya reclamaste este evento'};
+ return{ok:1,win:win?1:0,c:W.z?(win?5:2):undefined,wn:ev.nm||'',n:ev.n|0,xp:(ev.p&&ev.p[u])|0,again:first?0:1}}
+function evTick(){const t=now();let n=0;try{for(const W of evCands(t)){if(t<W.start||t>W.end+EV_TAIL+EVG+60e3)continue;const ev=evStore()[W.key];if(ev&&ev.done)continue;n++;evSettle(W,t)}}catch(e){evLog('error en el reloj: '+e.message)}return n}
+{const tm=setInterval(evTick,5000);if(tm.unref)tm.unref()}
+ops['zz.claim']=(u,m)=>{const W=zzEvWin(m.k);if(!W||int(m.i,0,11,-1)!==W.i)return{e:'Evento no válido'};return evClaim(u,W,+m.v>=2)};
+ops['drg.claim']=(u,m)=>{const W=drgEvWin(m.k);if(!W)return{e:'Evento no válido'};return evClaim(u,W,true)};
+/* Regla de la colección «dragon» (la usa server.js): cada jugador solo escribe SU documento, SOLO dentro del calendario del evento (desde 5 min antes hasta 15 min después),
+   el daño solo sube, no puede crecer más rápido que un máximo creíble (1.200 por segundo + 50.000) ni pasar de la vida total del jefe, y deja de subir 10 s después de la caída.
+   El servidor anota en «f» la hora de su primer daño aceptado (nadie la puede falsear): para el sorteo hay que llevar al menos 1 min peleando. */
+const DRW={};
+function dragonRule(u,id,d,o){if(!d||typeof d!=='object'||JSON.stringify(d).length>2000)return false;
+ if(d.u!==u||typeof d.ev!=='string'||d.ev.length>40||id!==d.ev+'_'+u)return false;
+ const W=evWindow(d.ev),t=Date.now();if(!W||t<W.start-5*60e3||t>W.end+EV_TAIL)return false;
+ const v=+d.d;if(!Number.isFinite(v)||v<0)return false;
+ const prev=o?Math.max(0,+o.d||0):0,ev=evStore()[d.ev];if(ev&&ev.fall&&t>ev.fall+EV_FREEZE&&v>prev)return false;
+ const last=DRW[id]||t-5000,gap=Math.min(Math.max(0,t-last),15*60e3)/1000;
+ d.d=Math.round(Math.max(prev,Math.min(v,W.hp,prev+gap*1200+5e4)));d.f=o&&+o.f>0?+o.f:t;DRW[id]=t;return true}
 /* ===== v593 · CARRETA ESTACIONADA =====
    El Mercader estaciona su carreta (pk = {x,y,dg} en píxeles del mundo; dg=1 dentro de una mazmorra) y se va a farmear.
    La tienda existe en ese lugar: para comprar o vender hay que estar cerca (el servidor mide con la posición que él mismo sigue).
@@ -362,4 +459,4 @@ const compRun=()=>{try{const fs=require('fs'),path=require('path');const f=path.
   if(ok){done[c.id]={u,k,q:Math.floor(+c.q),t:Date.now()};S.dirty();console.log('[comp] entregado',c.id,'a',c.nombre,k,c.q)}else console.log('[comp] '+c.id+': ítem "'+k+'" no válido')}}catch(e){console.log('[comp] error',e.message)}};
 setTimeout(compRun,8000);setInterval(compRun,10*60*1000);
 
-return{ops,shopView,iv,PVL,pvKill,btyHas,prizeOk,grant,giveBack,deliverOffer}};
+return{ops,shopView,iv,PVL,pvKill,btyHas,prizeOk,grant,giveBack,deliverOffer,evWindow,dragonRule,evTick}};

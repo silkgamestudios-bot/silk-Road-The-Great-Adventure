@@ -1,4 +1,5 @@
 /* v390: JUGABILIDAD de la noche (ver EVN) y botín igual al programado (ver HCIC). */
+/* v620 · el jefe de raid compartido (celestiales) vive aquí: ver raid.js. */
 /* Mundo compartido autoritativo: el servidor controla enemigos, daño, muertes y botín. Reglas copiadas del juego (world.json). */
 const fs=require('fs');
 module.exports=function(DB,log,X){X=X||{};
@@ -71,7 +72,7 @@ function znTick(now){
  if(!ZN.length)return;const dt=CFG.tick/1000;
  for(let i=ZN.length-1;i>=0;i--){const z=ZN[i];if(now>=z.t1||!PL.has(z.u)){ZN.splice(i,1);continue}
   z.x+=z.vx*dt;z.y+=z.vy*dt;const rr=z.R*1.5;
-  const f=m=>{if(m.dead||m.k==='mj'||m.k==='ww')return;const dx=z.x-m.x,dy=z.y-m.y,d=Math.hypot(dx,dy);if(d>rr)return;
+  const f=m=>{if(m.dead||m.k==='mj'||m.k==='ww'||m.k==='raid')return;const dx=z.x-m.x,dy=z.y-m.y,d=Math.hypot(dx,dy);if(d>rr)return;
    if(z.sl>0&&d<z.R){m.zk=m.zs>now?Math.max(m.zk||0,z.sl):z.sl;m.zs=now+600}
    if(z.pl!==0&&d>6){const k=1-Math.min(.6,(m.ty|0)/14);if(z.pl>0){const s=Math.min(d,z.pl*dt*k);mvM(m,dx/d*s,dy/d*s)}else{const s=-z.pl*dt*k;mvM(m,-dx/d*s,-dy/d*s)}}};
   for(const m of near(z.x,z.y,rr+CFG.leash))f(m);for(const m of DYL)f(m)}}
@@ -80,7 +81,8 @@ function step(dt,now){const act=new Set();for(const p of PL.values())for(const m
  const PG=new Map();for(const p of PL.values()){if(p.city||p.dg||p.hp<=0)continue;const k=key(Math.floor(p.x/CS),Math.floor(p.y/CS));let a=PG.get(k);if(!a)PG.set(k,a=[]);a.push(p)}
  const nearP=(m,r)=>{let tg=null,bd=r;if(!PG.size)return null;for(let a=Math.floor((m.x-r)/CS),a1=Math.floor((m.x+r)/CS);a<=a1;a++)for(let b=Math.floor((m.y-r)/CS),b1=Math.floor((m.y+r)/CS);b<=b1;b++){const g=PG.get(key(a,b));if(g)for(const p of g){const d=Math.hypot(p.x-m.x,p.y-m.y);if(d<bd){bd=d;tg=p}}}return tg};
  const SWL=new Map();
- for(const m of act){if(m.dead){if(now>=m.rt){if(m.dyn&&!m.rz){dyDel(m);continue}m.dead=0;m.hp=m.mx;m.x=m.hx;m.y=m.hy;m.tg=null;m.dmg={}}continue}
+ for(const m of act){if(m.k==='raid')continue;   /* v620: el jefe compartido lo mueve raid.js */
+   if(m.dead){if(now>=m.rt){if(m.dyn&&!m.rz){dyDel(m);continue}m.dead=0;m.hp=m.mx;m.x=m.hx;m.y=m.hy;m.tg=null;m.dmg={}}continue}
   let tg=m.tg&&PL.get(m.tg);if(tg&&(tg.city||tg.dg||tg.hp<=0||Math.hypot(tg.x-m.x,tg.y-m.y)>(m.vw||CFG.view)||Math.hypot(m.x-m.hx,m.y-m.hy)>(m.ls||CFG.leash)))tg=null;
   if(!tg&&!(m.sqr>now))tg=nearP(m,m.ag||CFG.aggro);
   m.tg=tg?tg.uid:null;m.t-=dt;
@@ -130,8 +132,11 @@ function kill(m){const _tg=m.tg;m.dead=1;m.hp=0;m.rt=Date.now()+(m.dyn?(m.rz||15
   E.forEach((p,i)=>{const r=R.get(p.uid);r.x=Math.max(1,Math.round(pool*w[i]/tw));if(p===o)return;p.rc=p.rc.filter(a=>now-a[0]<6e4);const left=Math.max(0,CFG.gcap+500*p.lv-p.rc.reduce((a,b)=>a+b[1],0)),g=Math.min(left,Math.floor(gd*w[i]/tw));if(g>0){p.rc.push([now,g]);r.g=g;sg+=g}});
   R.get(o.uid).g=gd-sg;if(dropItem){let r=Math.random()*tw,k2=0;for(;k2<n-1;k2++){if(r<w[k2])break;r-=w[k2]}R.get(E[k2].uid).it=dropItem}}
  const ro=R.get(o.uid);ro.pot=Math.random()<HCPC[ty]?1:0;ro.mpt=Math.random()<HCMPC[ty]?1:0;ro.meat=Math.random()<HCMC[ty]?1:0;ro.k=m.k||'';if(m.v)ro.v=m.v;ro.rw=m.rw;for(const p of E)send(p.ws,R.get(p.uid))}
+let RAID=null;   /* v620 · jefe de raid compartido (raid.js) */
 function hits(p,list){if(p.city||inCity(p.x,p.y))return;const now=Date.now();p.tok=Math.min(CFG.hitMax*2,(p.tok||0)+(now-p.tt)/1000*CFG.hitMax);p.tt=now;
- for(const h of Array.isArray(list)?list.slice(0,12):[]){if(p.tok<1)break;const m=BY.get(h[0]|0);if(!m||m.dead||Math.hypot(p.x-m.x,p.y-m.y)>620||inCity(m.x,m.y))continue;
+ for(const h of Array.isArray(list)?list.slice(0,12):[]){if(p.tok<1)break;const m=BY.get(h[0]|0);
+   if(m&&m.k==='raid'){if(RAID&&!m.dead&&RAID.hit(p,m,+h[1]||0,now)>0)p.tok--;continue}   /* v620: el daño al jefe compartido lo valida y anota raid.js (tope por segundo, rango, nada desde ciudades) */
+   if(!m||m.dead||Math.hypot(p.x-m.x,p.y-m.y)>620||inCity(m.x,m.y))continue;
   const dm=Math.min(CFG.dmg0*75*(1+.12*(p.lv-1)),Math.max(0,+h[1]||0));if(!(dm>0))continue;p.tok--;EV.push([m.id,Math.round(dm),p.uid,Math.round(m.x),Math.round(m.y)]);
   m.hp-=dm;m.dmg[p.uid]=(m.dmg[p.uid]||0)+dm;p.ct.dm+=dm;if(!m.tg&&!p.city)m.tg=p.uid;if(SW&&!m.dyn&&m.hp>0)swAssist(m,p);if(m.hp<=0)kill(m)}}
 const num=(v,a,b,d)=>Number.isFinite(+v)?Math.min(b,Math.max(a,+v)):d;
@@ -310,7 +315,7 @@ const cityTiles=(x,y)=>{let b=1e9;for(const c of J.cities){const d=Math.hypot(c.
 const nightKey=()=>Math.floor((Date.now()-4*36e5)/(EVN.huntWin*36e5)),VMINLV={vampH:12,devil:12,reapB:12,vampL:20,cwardenR:20,jackG:20};
 let dyN=0;const dyId=()=>{for(let k=0;k<6000;k++){dyN=(dyN+1)%6000;const id=J.mobs.length+dyN;if(!BY.has(id))return id}return-1};
 function dyDel(m){const i=DYL.indexOf(m);if(i>=0)DYL.splice(i,1);BY.delete(m.id)}
-function dyAdd(v,ty,x,y,o){o=o||{};if(DYL.length>=260&&o.k!=='mj')return null;const id=dyId();if(id<0)return null;const q=DYV[v]||[1,1,1,1,0,''];ty=Math.max(0,Math.min(8,ty|0));
+function dyAdd(v,ty,x,y,o){o=o||{};if(DYL.length>=260&&o.k!=='mj'&&o.k!=='raid')return null;   /* v620: el jefe compartido siempre cabe */const id=dyId();if(id<0)return null;const q=DYV[v]||[1,1,1,1,0,''];ty=Math.max(0,Math.min(8,ty|0));
  const m={id,x,y,ty,mx:o.hp||Math.max(1,Math.round(HPT[ty]*q[0])),sp:(66+ty*2.5)*.75*q[1]*(o.spm||1),hx:x,hy:y,rw:o.rw||q[3],dm:o.dm!=null?o.dm:(5+3*ty)*q[2],dead:0,rt:0,t:0,tg:null,dmg:{},dyn:1,v,nm:o.nm!=null?o.nm:q[5],sc:o.sc||0,nv:o.nv||(REC(ty)+q[4]),k:o.k||'wave',sf:o.sf?1:0,ag:o.ag,vw:o.vw,ls:o.ls,rg:o.rg,rz:o.rz||0,gx:o.gx||0,exp:o.exp||0,mj:o.mj||0,mi:o.mi!=null?o.mi:-1};if(o.hpx)m.mx=Math.max(1,Math.round(m.mx*o.hpx));if(o.dmx)m.dm*=o.dmx;if(o.nt){m.nt=1;m.dm*=NGT.dm;if(o.amo||AMOV.has(v)){m.amo=1;m.mx=Math.max(1,Math.round(m.mx*NGT.amoHp));m.dm*=NGT.amoDm}}m.hp=m.mx;DYL.push(m);BY.set(id,m);return m}
 const tierNear=(x,y)=>{let b=1e9,t=0;for(const m of near(x,y,500)){const d=Math.hypot(m.x-x,m.y-y);if(d<b){b=d;t=m.ty}}return t};
 function ringPos(p,r){for(let k=0;k<24;k++){const a=Math.random()*6.283,rr=r*(.7+Math.random()*.5),x=p.x+Math.cos(a)*rr,y=p.y+Math.sin(a)*rr;if(!solid(x,y)&&!inCity(x,y)&&!solid(x+14,y)&&!solid(x-14,y)&&cityDist(x,y)>=EVN.spawnGap)return[x,y]}return null}
@@ -374,9 +379,9 @@ function mjSync(){if(!MJZ.length||!X.mjStat)return;const now=Date.now();if(now<m
   for(let i=0;i<plan.length;i++){if(cur.has(i))continue;const q=plan[i],lv=z.lv[0]+Math.floor((z.lv[1]-z.lv[0]+1)*((i*.6180339887)%1)),st=X.mjStat(z.id,lv);
    dyAdd(z.v,8,q.x,q.y,{k:'mj',mj:z.id,mi:i,nm:z.nm,nv:lv,hp:st.hp,dm:st.dm,rw:st.rw,rz:z.rz,spm:z.spm,ag:z.ag,vw:900,ls:1100})}}}
 let dyT=0;
-function dyTick(){const now=Date.now();if(now<dyT)return;dyT=now+1000;if(!PL.size){for(const m of DYL.filter(m=>m.k!=='ww'&&m.k!=='mj'))dyDel(m);wwSync();mjSync();return}
+function dyTick(){const now=Date.now();if(now<dyT)return;dyT=now+1000;if(!PL.size){for(const m of DYL.filter(m=>m.k!=='ww'&&m.k!=='mj'&&m.k!=='raid'))dyDel(m);wwSync();mjSync();return}
  const ev=evNow(),night=!!process.env.DY_NIGHT||nightF(drH())>=.5;
- for(const m of DYL.slice()){if(m.k==='ww'||m.k==='mj')continue;if((m.exp&&now>m.exp)||(m.k==='hunt'&&!(night&&hlFull()))||(m.k==='wave'&&!ev)){dyDel(m);continue}
+ for(const m of DYL.slice()){if(m.k==='ww'||m.k==='mj'||m.k==='raid')continue;if((m.exp&&now>m.exp)||(m.k==='hunt'&&!(night&&hlFull()))||(m.k==='wave'&&!ev)){dyDel(m);continue}
   let near_=false;for(const p of PL.values())if(!p.dg&&Math.hypot(m.x-p.x,m.y-p.y)<2600){near_=true;break}if(!near_&&!m.dead){m.far=(m.far||now);if(now-m.far>60000)dyDel(m)}else m.far=0}
  wwSync();mjSync();
  for(const p of PL.values()){if(night&&hlFull()&&ev==='hl')hunters(p,now);if(ev)waves(p,ev,now)}}
@@ -416,17 +421,21 @@ function emStep(now){let n=0;for(const p of PL.values())if(inGarden(p)&&p.hp>0)n
  if(EMS.dead&&now>EMS.cd){EMS.dead=0;emReset()}
  if(EMS.open&&!EMS.dead&&now-EMS.tOpen>30*60*1000)emReset()}
 const UBUD=now=>[UBS.mask,Math.round(UBS.hold*10),UBS.open?1:0,Math.round(UBS.hp),UBM,UBS.dead?1:0,UBS.dead?Math.max(0,Math.ceil((UBS.cd-now)/1000)):0,Math.round(EMS.hp),EMM,EMS.open?1:0,EMS.dead?1:0,EMS.dead?Math.max(0,Math.ceil((EMS.cd-now)/1000)):0];
+/* v620 · JEFE DE RAID COMPARTIDO (módulo propio: raid.js). El círculo zodiacal del mapa principal está en la casilla (701, 450): el cliente lo calcula al iniciar y una prueba comprueba que coincide. RAID_OFF=1 lo apaga (el juego vuelve al modo local de la v618). */
+const RAIDAR=(W===1400&&H===900&&T===32)?{cx:701,cy:450,R:7,T:32}:null;
+try{if(RAIDAR&&process.env.RAID_OFF!=='1')RAID=require('./raid')({PL,send,log,solid:(x,y)=>solid(x,y),inCity,arena:RAIDAR,store:()=>{DB.raid=DB.raid&&typeof DB.raid==='object'?DB.raid:{};return DB.raid},dirty:()=>{try{X.dirty&&X.dirty()}catch(e){}},active:t=>X.zzActive?X.zzActive(t):[],announce:t=>{try{X.announce&&X.announce(t)}catch(e){}},ev:e=>EV.push(e),add:(v,ty,x,y,o)=>dyAdd(v,ty,x,y,o),del:m=>dyDel(m)})}catch(e){log('raid no cargó: '+e.message)}
 setInterval(()=>{const now=Date.now();step(CFG.tick/1000,now);try{znTick(now)}catch(e){log('zonas error '+e.message)}try{ubStep(now,CFG.tick/1000)}catch(e){log('ub error '+e.message)}try{emStep(now)}catch(e){log('em error '+e.message)}
+  let RZ=null;try{if(RAID){RAID.tick(now,CFG.tick/1000);RZ=RAID.status(now)[0]||null}}catch(e){log('raid error '+e.message)}   /* v620: RZ = estado del jefe para TODOS (aunque estén lejos) */
  for(const p of PL.values()){const pl=[];for(const q of PL.values()){if(q===p||(q.asp&&!q.ar))continue;const aa=(p.ar&&q.ar)||(p.asp&&q.ar);if(!aa&&Math.hypot(q.x-p.x,q.y-p.y)>CFG.pview)continue;if(!aa&&(!!q.dg!==!!p.dg||(q.dg&&!(p.uw&&q.uw)&&!(pid(q.uid)&&pid(q.uid)===pid(p.uid)))))continue;if(!aa&&q.dg&&p.dg&&(q.mj||'')!==(p.mj||''))continue;/* v435: en la Mansión Embrujada cada piso es otra escena: no se ve a quien está en otro (comparten coordenadas del mundo) */pl.push([q.uid,q.nm,q.c,q.lv,Math.round(q.x),Math.round(q.y),Math.round(q.hp),Math.round(q.mhp),pid(q.uid)?1:0,q.gt||'',q.bs||'',q.pvp?1:0,q.wn?1:0,q.bd||'',CO.champ&&CO.champ.uid===q.uid?1:0,q.mo||'',q.cp||'',q.cm||''])}
   const mb=[];let dd=null,dx=null;if(!p.dg){for(const m of near(p.x,p.y,CFG.sview+CFG.leash))if(Math.hypot(m.x-p.x,m.y-p.y)<=CFG.sview)mb.push([m.id,Math.round(m.x),Math.round(m.y),Math.round(m.hp),m.dead?(m.gone?2:1):0]);
-   for(const m of DYL)if(Math.hypot(m.x-p.x,m.y-p.y)<=CFG.sview){mb.push([m.id,Math.round(m.x),Math.round(m.y),Math.round(m.hp),m.dead?1:0]);if(!p.dk.has(m.id)){p.dk.add(m.id);(dd=dd||[]).push([m.id,m.v,m.nm||'',m.ty,m.mx,m.sc||0,Math.round(m.hx),Math.round(m.hy),Math.round(m.hp),Math.round(m.x),Math.round(m.y),m.k==='wave'?1:m.k==='hunt'?2:m.k==='mj'?4:3,m.nv|0])}}
+   for(const m of DYL)if(Math.hypot(m.x-p.x,m.y-p.y)<=CFG.sview){{const row=[m.id,Math.round(m.x),Math.round(m.y),Math.round(m.hp),m.dead?1:0];if(m.k==='raid')row.push(m.fl|0,m.dfi|0);mb.push(row)}if(!p.dk.has(m.id)){p.dk.add(m.id);(dd=dd||[]).push([m.id,m.v,m.nm||'',m.ty,m.mx,m.sc||0,Math.round(m.hx),Math.round(m.hy),Math.round(m.hp),Math.round(m.x),Math.round(m.y),m.k==='wave'?1:m.k==='hunt'?2:m.k==='mj'?4:m.k==='raid'?5:3,m.nv|0])}}
    for(const id of p.dk){const m=BY.get(id);if(!m||!m.dyn||Math.hypot(m.x-p.x,m.y-p.y)>CFG.sview*1.15){p.dk.delete(id);(dx=dx||[]).push(id)}}}
   else if(p.dk.size){dx=[...p.dk];p.dk.clear()}
   const hv=EV.filter(e=>e[2]!==p.uid&&Math.hypot(e[3]-p.x,e[4]-p.y)<=CFG.sview).slice(0,30),at=AT.filter(a=>a[0]!==p.uid&&(a[5]?((p.dg&&pid(a[0])&&pid(a[0])===pid(p.uid))||((p.ar||p.asp)&&a[8])):!p.dg)&&Math.hypot(a[3]-p.x,a[4]-p.y)<=((p.ar||p.asp)&&a[8]?4000:CFG.pview)).slice(0,40);
-  const o={t:'ws',pl,mb};if(p.uw)o.ud=UBUD(now);if(dd)o.dd=dd;if(dx)o.dx=dx;if(hv.length)o.hv=hv;if(at.length)o.at=at;send(p.ws,o)}EV=[];AT=[]},CFG.tick);
+  const o={t:'ws',pl,mb};if(p.uw)o.ud=UBUD(now);if(dd)o.dd=dd;if(RZ&&!p.dg)o.rz=RZ;if(dx)o.dx=dx;if(hv.length)o.hv=hv;if(at.length)o.at=at;send(p.ws,o)}EV=[];AT=[]},CFG.tick);
 
 /* v605 · LA ESTRELLA DE LAS OCHO SENDAS (módulo propio: estrella.js) */
-let ESM=null;try{ESM=require('./estrella')({PL,BY,send,pid,inCity,log,near,kill,dyn:()=>DYL,ev:e=>EV.push(e)})}catch(e){log('estrella no cargó: '+e.message)}
+let ESM=null;try{ESM=require('./estrella')({PL,BY,send,pid,inCity,log,near,kill,dyn:()=>DYL.filter(m=>m.k!=='raid'),ev:e=>EV.push(e)})}catch(e){log('estrella no cargó: '+e.message)}
 /* v391: ANTORCHA DE ESTACA. Se fabrica (Herrería), se clava en el mundo abierto o en una cueva oscura y alumbra a TODOS los jugadores cercanos: con varias se arma un camino iluminado.
    Arde 4 h SOLO mientras hay oscuridad en su zona (de noche en el mundo abierto; siempre dentro de una cueva oscura); luego se apaga y hay que clavar otra.
    El estado es del servidor (todos ven las mismas antorchas) y se guarda en disco. La antorcha se descuenta de la cuenta de quien la clava (gancho X.tch).
@@ -467,6 +476,6 @@ function tkPlant(p,m,now){const ans=(ok,e)=>send(p.ws,{t:'wnq',ok:ok?1:0,e:e||''
  ans(1,'');tkTo(t,q=>({t:'wnc',k:t.sc,a:[tkRow(t,q.uid)]}));tkSave()}
 log('mundo cargado: '+L.length+' enemigos, '+W+'x'+H+' casillas');
 setInterval(()=>{for(const p of PL.values()){try{p.wn=X.wanted&&X.wanted(p.uid)?1:0;}catch(e){}}},5000);
-return{place:(u,x,y)=>{const p=PL.get(u);if(!p||p.dg||!p.ws||p.ws.readyState!==1||!(x>=0&&y>=0&&x<W*T&&y<H*T))return false;p.x=x;p.y=y;p.mt=Date.now();p.city=inCity(x,y);send(p.ws,{t:'wp',x,y});return true},   /* v434: el SERVIDOR mueve al jugador (entrada y salida de la arena) */
+return{raid:()=>RAID,place:(u,x,y)=>{const p=PL.get(u);if(!p||p.dg||!p.ws||p.ws.readyState!==1||!(x>=0&&y>=0&&x<W*T&&y<H*T))return false;p.x=x;p.y=y;p.mt=Date.now();p.city=inCity(x,y);send(p.ws,{t:'wp',x,y});return true},   /* v434: el SERVIDOR mueve al jugador (entrada y salida de la arena) */
  strSet:(i,k,g,pass)=>{STRS.set(i,{k,g,pass})},strDel:i=>{STRS.delete(i)},strClear:()=>STRS.clear(),bcast:m=>{for(const p of PL.values())send(p.ws,m)},tsolid:(x,y)=>solid0(x*T+1,y*T+1),cities:()=>J.cities,dim:()=>({w:W,h:H,t:T}),
  mobsOff:rects=>{for(const m of L)if(rects.some(r=>m.hx/T>=r[0]&&m.hx/T<r[2]&&m.hy/T>=r[1]&&m.hy/T<r[3])){m.dead=1;m.hp=0;m.rt=Infinity;m.tg=null;m.dmg={}}},dyn:()=>DYL,mjInfo:()=>({zones:MJZ.map(z=>z.id),mobs:DYL.filter(m=>m.k==='mj').length}),cityAt:(x,y)=>inCity(x,y),where:u=>{const p=PL.get(u);return p?{x:Math.round(p.x),y:Math.round(p.y),city:(!p.dg&&p.city)?1:0,dg:p.dg?1:0,pvp:p.pvp?1:0,mj:p.dg&&p.mj?p.mj:''}:null},handle,leave:(u,ws)=>{const p=PL.get(u);if(p&&p.ws===ws){try{if(ESM)ESM.leave(u)}catch(e){}try{if(AR.specs.has(u)){AR.specs.delete(u)}if(AR.ids.has(u)){if(AR.st==='fight'&&!p.aout){arOut(p,null,'desconectó');AR.ids.delete(u);arCheck()}else if(AR.st==='lobby'||AR.st==='idle'){arLeave(u)}else AR.ids.delete(u)}}catch(e){}PL.delete(u)}},credit:(u,k,v)=>{const p=PL.get(u);if(p)p.ct[k]+=v},tk:()=>TK,stats:()=>({players:PL.size,mobs:L.length,torches:TK.length})}};

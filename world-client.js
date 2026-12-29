@@ -1,4 +1,5 @@
 /* v390: JUGABILIDAD · botín igual al programado (ver reward). */
+/* v620 · jefe de raid compartido: ver ZZSRV en play.html */
 /* Mundo online (cliente): posición, enemigos compartidos y botín vienen del servidor.
    Si el servidor no tiene mundo (falta world.json), el juego sigue en modo local sin cambios. */
 (function(){
@@ -12,13 +13,15 @@ const SKIP=e=>e.boss||e.guard||e.wild||e.tmp||e.alpha||e.vec||e.tpl||e.nsp;
    reconectar, el servidor no los conocía y quedaban eternamente al 1% de vida sin poder morir. */
 function dynClr(){for(let i=E.length-1;i>=0;i--)if(E[i].dyn)E.splice(i,1);NR=NR.filter(e=>!e.dyn)}
 function dynMk(d){if(SM[d[0]])return;const ty=d[3]|0,e={dyn:1,sync:1,sid:d[0],stun:1e9,lt:Date.now(),ty,hx:d[6],hy:d[7],x:d[9]!=null?d[9]:d[6],y:d[10]!=null?d[10]:d[7],t:0,dead:0};e.mx=e.hp=mobHP(ty);e.sp=(66+ty*2.5)*.75;try{applyVar(e,d[1])}catch(x){}
- e.mx=d[4];e.hp=d[8];if(d[2])e.nm=d[2];if(d[5])e.wsc=d[5];if(d[1]=='wwolf'){e.ww=1;e.nv=10}e.srvk=d[11]|0;if(d[12]>0)e.nv=d[12]|0;/* v433: nivel del monstruo según el servidor *//* v390: JUGABILIDAD · clase del monstruo según el servidor: 1 horda del evento, 2 cazador, 3 jefe */SM[d[0]]=e;E.push(e);NR.push(e)}
-function dynRm(id){const e=SM[id];if(!e)return;const i=E.indexOf(e);if(i>=0)E.splice(i,1);NR=NR.filter(q=>q!==e);SM[id]=null}
-window.SRWON=()=>on;
+ e.mx=d[4];e.hp=d[8];if(d[2])e.nm=d[2];if(d[5])e.wsc=d[5];if(d[1]=='wwolf'){e.ww=1;e.nv=10}e.srvk=d[11]|0;if(d[12]>0)e.nv=d[12]|0;/* v433: nivel del monstruo según el servidor *//* v390: JUGABILIDAD · clase del monstruo según el servidor: 1 horda del evento, 2 cazador, 3 jefe */if((d[11]|0)===5){try{window.ZZSRV&&ZZSRV.mk(e,d)}catch(x){}}   /* v620: jefe de raid compartido (celestial) */
+ SM[d[0]]=e;E.push(e);NR.push(e)}
+function dynRm(id){const e=SM[id];if(!e)return;if(e.srvz){try{window.ZZSRV&&ZZSRV.rm(e)}catch(x){}}const i=E.indexOf(e);if(i>=0)E.splice(i,1);NR=NR.filter(q=>q!==e);SM[id]=null}
+window.SRWON=()=>on;window.SRWQ=(sid,dm)=>{if(on&&dm>0)WQ.push([sid,Math.max(1,Math.round(dm))])};   /* v620 */
 const GSL=new Set();/* v581: mobs que se deslizan hacia la posición del servidor (antes se recorrían los 10 500 cada 33 ms) */
 function freeze(n){const t=Date.now();dynClr();SM=[];E.forEach((e,i)=>{if(i>=n||SKIP(e))return;e.sid=i;e.sync=1;e.stun=1e9;e.lt=t;SM[i]=e})}   // la IA local se apaga: manda el servidor
 N.onopen=()=>{uwJ=0;on=0;WBAD=0;PV.on=0;PV.t=null};
 N.onmsg=m=>{
+ if(m.t=='wz'){try{window.ZZSRV&&ZZSRV.msg(m)}catch(e){}return}   /* v620: avisos del jefe compartido */
  if(m.t=='wes'){try{window.SRES&&SRES.msg(m)}catch(e){}return}   /* v605: LA ESTRELLA DE LAS OCHO SENDAS */
  if(m.t=='wnc'){try{window.SREST&&SREST.msg(m)}catch(e){}return}   /* v391: ANTORCHA: lista de antorchas clavadas de mi zona */
  if(m.t=='wnq'){try{window.SREST&&SREST.ans(m)}catch(e){}return}   /* v391: ANTORCHA: respuesta a «clavar» */
@@ -68,7 +71,8 @@ function snap(m){const seen={};if(m.ud){try{window.SRUD&&SRUD(m.ud)}catch(e){}}
  if(m.dx)for(const id of m.dx)dynRm(id);if(m.dd&&!(typeof DG!=='undefined'&&DG.f))for(const d of m.dd)dynMk(d);
  LS=Date.now();if(typeof DG!=='undefined'&&DG.f)m.mb=[];for(const b of m.mb){const e=SM[b[0]];if(!e)continue;if(!e.sync){e.sync=1;e.sid=b[0];e.stun=1e9;e.gs=0}e.lt=LS;if(e.wh)continue;/* v595: enemigo retirado por tener su hogar en el agua: el servidor no lo resucita aquí */if(b[4]){e.hp=0;e.dead=1e9;if(b[4]===2)e._al=0;continue}   /* v433: 2 = retirado del mundo (territorio de mini-jefe): sin cadáver ni 💰 */
   if(e.dead>0)e.dead=0;e.stun=1e9;const dx=b[1]-e.x,dy=b[2]-e.y;e.mov=Math.abs(dx)+Math.abs(dy)>.5?1:0;
-  if(e.mov)e.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');if(Math.abs(dx)+Math.abs(dy)>220){e.x=b[1];e.y=b[2]}else{e.gx=b[1];e.gy=b[2];e.gs=1;GSL.add(e)}e.hp=b[3]}
+  if(e.mov)e.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');if(Math.abs(dx)+Math.abs(dy)>220){e.x=b[1];e.y=b[2]}else{e.gx=b[1];e.gy=b[2];e.gs=1;GSL.add(e)}e.hp=b[3];if(e.srvz&&b.length>5){try{ZZSRV.fl(e,b[5]|0,b[6])}catch(x){}}}
+ if(m.rz){try{window.ZZSRV&&ZZSRV.rz(m.rz)}catch(x){}}
  if(m.hv)for(const h of m.hv){if(FT.length>=60)break;FT.push({x:h[3]+Math.random()*14-7,y:h[4]-14,t:.9,d:0,o:0,k:'dm',s:String(h[1]),c:'#8fd8ff'})}
  if(m.at){const n=Date.now();for(const a of m.at){try{window.FXM&&FXM.remote(a)}catch(e){}if((a[6]==='zone'||a[6]==='pet')&&window.FXM)continue;OFX.push({u:a[0],k:a[1],a:a[2],x:a[3],y:a[4],t:n,ty:a[6]||'',r:a[7]|0})}if(OFX.length>80)OFX.splice(0,OFX.length-80)}pvSync()}
 function reward(m){const t=[],g=Math.round(m.g*goldM()*(1+eqT().gd/100)),auto=typeof pa==='function'&&pa('lt');
@@ -91,7 +95,7 @@ function reward(m){const t=[],g=Math.round(m.g*goldM()*(1+eqT().gd/100)),auto=ty
  if(ground)LT.push(ground);
  if(t.length&&FT.length<60)FT.push({x:P.x,y:P.y-30,t:1.6,d:0,o:0,k:'dm',s:t.join(' '),c:'#ffd666'});
  try{chk();save()}catch(e){}}
-const _h=hitE;hitE=function(e,dm){if(!e.pvg&&(cityAt(P)||cityAt(e)||(typeof uwSafe=='function'&&(uwSafe(P)||uwSafe(e))))){if(!window.__szT||Date.now()-window.__szT>2500){window.__szT=Date.now();toast('🛡️ Zona segura: no se puede atacar dentro del pueblo',2200)}return}if(e.pvg){pvStrike(e,dm);return}if(!on||!e.sync||SM[e.sid]!==e)return _h(e,dm);if(e.dead>0)return;dm=Math.max(1,Math.round(dm));WQ.push([e.sid,dm]);e.hp=Math.max(1,e.hp-dm);
+const _h=hitE;hitE=function(e,dm){if(!e.pvg&&(cityAt(P)||cityAt(e)||(typeof uwSafe=='function'&&(uwSafe(P)||uwSafe(e))))){if(!window.__szT||Date.now()-window.__szT>2500){window.__szT=Date.now();toast('🛡️ Zona segura: no se puede atacar dentro del pueblo',2200)}return}if(e.pvg){pvStrike(e,dm);return}if(!on||!e.sync||SM[e.sid]!==e||e.srvz)return _h(e,dm);if(e.dead>0)return;   /* v620: al jefe compartido se le pega por la vía normal (defensa, críticos) y zzApply manda el golpe al servidor */dm=Math.max(1,Math.round(dm));WQ.push([e.sid,dm]);e.hp=Math.max(1,e.hp-dm);
  if(FT.length<60)FT.push({x:e.x+Math.random()*14-7,y:e.y-14,t:.9,d:0,o:0,k:'dm',s:String(dm),c:'#ffe9a8'})};
 /* ===== v299: daño y muertes compartidos en party (cuevas, torre, jefes de área) =====
    Cada celular sigue corriendo su IA local, pero el daño que hace un miembro de la party a un mob con id estable

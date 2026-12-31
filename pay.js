@@ -14,6 +14,13 @@
      PAY_TTL_MIN (opcional)            minutos de vida de la orden (15)
      PAY_POLL_MS (opcional)            cada cuánto se consulta Binance con órdenes pendientes (8000)
      PAY_BTC_MIN (opcional)            paquete mínimo (USDT) que se puede pagar en BTC (3)
+     PAY_TAIL_MIN (opcional)           relay duerme: minutos que se sigue mirando Binance después de que vence la última orden, para ver pagos tardíos (30)
+
+   31 dic 2026 · EL RELAY DUERME: sin órdenes vivas NO se consulta Binance (ni el relay). Antes se preguntaba cada 60 s aunque no hubiera
+   ninguna compra, y el relay gratis de Render nunca se dormía. Ahora: al crear una orden se despierta la consulta (cada 8 s), sigue
+   mientras haya órdenes pendientes y, cuando vence la última, mira cada 60 s durante PAY_TAIL_MIN minutos (pagos que llegan tarde
+   van a revisión como siempre). Después se queda quieto hasta la próxima orden. Al arrancar el servidor tampoco se llama al relay
+   si no hay nada pendiente (la hora de Binance se sincroniza justo antes de la primera consulta).
 
    v590 · PAGOS EN BTC (misma lectura de Binance Pay, otra moneda). Apagado de fábrica: se enciende en Zona GM → ₿ Pagos BTC
    (modo 0 apagado · 1 solo master, para la prueba real · 2 todos). El jugador pide una cotización (precio spot BTC/USDT de Binance,
@@ -29,6 +36,7 @@ const KEY=envv('BINANCE_API_KEY','BINANCE_APIKEY','BINANCE_KEY','BINANCE_API'),S
 const ON=!!(KEY&&SEC);
 const TTL=Math.max(5,Math.min(60,+process.env.PAY_TTL_MIN||15))*60000;
 const POLL=Math.max(4000,+process.env.PAY_POLL_MS||8000),IDLE=60000;
+const TAIL=Math.max(0,Math.min(120,+(process.env.PAY_TAIL_MIN==null||process.env.PAY_TAIL_MIN===''?30:process.env.PAY_TAIL_MIN)||0))*60000;   /* relay duerme: después de vencer la última orden se sigue mirando este rato (pagos tardíos) y luego se para */
 const DISC=Math.max(1,Math.min(49,+process.env.PAY_MAXDISC_PCT||5));   /* % máximo de descuento sobre el precio base */
 const FREE_LAG=120000;            /* el monto de una orden vencida queda reservado 2 min más (por si Binance tarda en mostrar el pago) */
 const KEEP=7*864e5;               /* órdenes viejas se limpian a los 7 días */
@@ -221,11 +229,14 @@ const RELAY=String(envv('BINANCE_RELAY_URL')||'').trim().replace(/\/+$/,''),RTK=
 const sign=q=>crypto.createHmac('sha256',SEC).update(q).digest('hex');
 async function bget(path,params){const q=new URLSearchParams(Object.assign({},params,{timestamp:String(now()+off),recvWindow:'10000'})).toString(),url=BASE+path+'?'+q+'&signature='+sign(q);
  const r=await fetch(url,{headers:Object.assign({'X-MBX-APIKEY':KEY},RH)}),j=await r.json().catch(()=>({}));if(!r.ok||j.success===false||(j.code&&j.code!=='000000'&&j.code!==0&&String(j.code)!=='000000')){const e=new Error('Binance '+r.status+' '+(j.code||'')+' '+String(j.msg||j.message||'').slice(0,120));e.code=j.code;throw e}return j}
-async function syncTime(){try{const r=await fetch(BASE+'/api/v3/time',{headers:RH}),j=await r.json();if(j&&j.serverTime)off=j.serverTime-now()}catch(e){}}
+let synced=false;
+async function syncTime(){try{const r=await fetch(BASE+'/api/v3/time',{headers:RH}),j=await r.json();if(j&&j.serverTime){off=j.serverTime-now();synced=true}}catch(e){}}
 
 async function check(){
- if(!ON||busyQ)return;busyQ=true;const t=now();
+ if(!ON||busyQ)return;busyQ=true;
  try{
+  if(!synced)await syncTime();   /* relay duerme: la hora de Binance se pide solo cuando de verdad hay que consultar */
+  const t=now();
   const d=G();const j=await bget('/sapi/v1/pay/transactions',{startTime:String(t-90*60000),endTime:String(t+60000),limit:'100'});
   const list=Array.isArray(j.data)?j.data:[];lastOk=now();lastErr='';
   list.sort((a,b)=>(+a.transactionTime||0)-(+b.transactionTime||0));
@@ -251,11 +262,14 @@ async function check(){
  finally{busyQ=false}}
 
 let nextAt=0,started=false;
-function sched(wait){clearTimeout(timer);nextAt=now()+wait;timer=setTimeout(async()=>{await check();loop()},wait)}
-function loop(){let any=false;const d=G(),t=now();for(const id in d.o){const o=d.o[id];if(o.st==='p'&&t<o.x+FREE_LAG){any=true;break}}
- sched(any?POLL:IDLE)}
+function sched(wait){clearTimeout(timer);nextAt=now()+wait;timer=setTimeout(async()=>{timer=null;await check();loop()},wait)}
+/* relay duerme: ¿qué hay que vigilar? 2 = órdenes vivas (consulta rápida) · 1 = solo la cola de pagos tardíos · 0 = nada (no se llama al relay) */
+function need(){const d=G(),t=now();let w=0;for(const id in d.o){const o=d.o[id];if(o.st==='paid')continue;
+  if(o.st==='p'&&t<o.x+FREE_LAG)return 2;
+  if(t<o.x+Math.max(FREE_LAG,TAIL))w=1}return w}
+function loop(){const w=need();if(w===2)sched(POLL);else if(w===1)sched(IDLE);else{clearTimeout(timer);timer=null;nextAt=0}}
 /* v401: al crearse una orden se adelanta la próxima consulta (antes, con el servidor sin órdenes, la siguiente podía tardar hasta 60 s y el jugador esperaba de más) */
-function wake(){if(!ON||!started)return;if(nextAt-now()>POLL)sched(POLL)}
+function wake(){if(!ON||!started)return;if(!timer||nextAt-now()>POLL)sched(POLL)}   /* relay duerme: si estaba dormido (sin timer), se despierta */
 function why(){return !KEY&&!SEC?'No llegan BINANCE_API_KEY ni BINANCE_SECRET al servidor':!KEY?'Falta BINANCE_API_KEY':!SEC?'Falta BINANCE_SECRET':!PAY_ID?'Falta BINANCE_PAY_ID':''}
-function start(){if(!ON){log('[pay] pagos automáticos APAGADOS: '+why()+' · variables con "BINANCE" que ve el servidor: '+(Object.keys(process.env).filter(k=>/binance/i.test(k)).join(', ')||'ninguna'));return}if(!PAY_ID)log('[pay] ⚠️ falta BINANCE_PAY_ID');started=true;syncTime().then(()=>{log('[pay] pagos automáticos ACTIVOS · paquetes '+JSON.stringify(PACKS)+' · orden de '+TTL/60000+' min · BTC: '+['apagado','solo master','todos'][bcfg().m]);check().then(loop)})}
+function start(){if(!ON){log('[pay] pagos automáticos APAGADOS: '+why()+' · variables con "BINANCE" que ve el servidor: '+(Object.keys(process.env).filter(k=>/binance/i.test(k)).join(', ')||'ninguna'));return}if(!PAY_ID)log('[pay] ⚠️ falta BINANCE_PAY_ID');started=true;log('[pay] pagos automáticos ACTIVOS · paquetes '+JSON.stringify(PACKS)+' · orden de '+TTL/60000+' min · BTC: '+['apagado','solo master','todos'][bcfg().m]+' · sin órdenes no se consulta Binance (cola de pagos tardíos '+TAIL/60000+' min)');if(need())sched(1500);}
 return{ops,start,check,hooks:H,newMk,view,get:id=>G().o[id]||null,on:()=>ON&&!!PAY_ID,PAY_ID,_PACKS:()=>PACKS,_btc:{bcfg,price:btcPrice,calcB,sBTC,QU,reset:()=>{PQ=null}}}};

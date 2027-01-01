@@ -514,6 +514,88 @@ Lo de abajo de cada tabla no cambia (conjuntos hasta 300, joyería hasta 200, pi
 
 ---
 
+## 1p · KARAVAN primero en la tienda de gemas, marcada y «Recomendada» (v623)
+
+**Qué es.** Cambia solo la **pantalla** (`play.html`) y la **wiki** (`wiki.js`). **Manual Deploy: SÍ** (Render entrega la pantalla desde el repositorio; el servidor no cambia). El relay: **NO**. No hay archivos nuevos. Este paquete **no es acumulado**: la v622 ya está en vivo.
+
+**1. Lo que pediste (1 ene).** KARAVAN tiene que ser el método de pago prioritario, por encima de USDT y BTC, y el juego tiene que promoverlo.
+
+**2. Cómo queda** (menú › Gemas › Comprar):
+- La pestaña **◎ KARAVAN va primero**, ocupa toda la fila y lleva **«⭐ Recomendado»**. Después van 💵 USDT y ₿ BTC (antes: USDT, BTC, KARAVAN).
+- **Viene marcada:** si el pago con KARAVAN está listo, la tienda abre con KARAVAN elegida (antes abría en USDT). Si el jugador toca otra pestaña, se respeta su elección y el refresco no se la cambia.
+- El texto de ayuda de la tienda recomienda pagar con KARAVAN (antes del texto del bono de BTC).
+- Si KARAVAN **no está lista**, su pestaña va primera pero sin etiqueta, y la tienda abre en USDT como antes.
+- **No cambia:** precios, paquetes, el bono de BTC, topes ni **quién ve** el pago con KARAVAN. Según me contaste, hoy está encendido solo para ti: los demás jugadores ven la tienda **exactamente igual que en la v622** hasta que lo enciendas para todos (panel del master: **Zona GM › Gemas › ◎ Pagos KARAVAN**).
+
+**3. Lo que NO hice (decisión tuya).** Hoy BTC da un **bono de gemas (%)** y KARAVAN no. Si quieres que KARAVAN también gane en precio, dime el porcentaje: eso sí toca el servidor (`pay.js` / `karavan-token.js`) y sería otra versión. → **Resuelto en la v624** (sección 1q).
+
+**Cómo subirla.** Descomprime el zip y sube los 6 archivos a la raíz del repositorio (Add file › Upload files › Commit changes). Luego, en Render: **Manual Deploy › Deploy latest commit** y espera **Live**. Después, en el juego, recarga con Ctrl+Shift+R (o cierra y abre la app) y comprueba: **Menú › Gemas › Comprar** (si tienes el pago con KARAVAN encendido para ti, la primera pestaña debe ser ◎ KARAVAN con «⭐ Recomendado»).
+
+**Qué no pude comprobar.** Un celular real (Chromebook o iPhone): en mi carpeta de pruebas el menú del héroe a 390 px sale angosto también con la v622, así que el ancho de celular lo simulé; un pago real con KARAVAN de principio a fin; la cadena de regresión completa de versiones anteriores (para esta versión solo tenía los archivos del paquete v622); el juego conectado a tu servidor real.
+
+**Cómo se probó.** Los 19 scripts en línea de `play.html` compilan; la tienda de gemas con el texto real de las funciones del juego, antes contra después (**82 bien · 0 mal**; la misma prueba contra la v622 falla en lo nuevo: 68 bien · 14 mal); Chrome real con la página completa y las funciones reales del juego con un servidor de mentira (sin KARAVAN, idéntica a la v622; con KARAVAN lista, abre en KARAVAN; no lista, abre en USDT); capturas en tamaño PC y en ancho de celular simulado; la wiki en Chrome real.
+
+---
+
+## 1q · Bono de gemas por pagar con KARAVAN y el logo en la tienda (v624)
+
+**Qué es.** Cambia el **servidor** (`karavan-token.js`), la **pantalla** (`play.html`) y la **wiki** (`wiki.js`). **Manual Deploy: SÍ** (cambia el servidor). El relay: **NO**. Este paquete **incluye todo lo de la v623** (KARAVAN primero, marcada y «Recomendada»): si ya subiste la v623, esta va encima; si no, esta la reemplaza. No es acumulado más atrás: la v622 ya está en vivo.
+
+**1. Lo que pediste (1 ene).** KARAVAN es el token que sostiene el juego, así que pagar con él tiene que salir más a cuenta: **10 %** de bono ahora, **5 %** más adelante y **10 %** otra vez en eventos y fechas especiales. **BTC 3 %** (5 % en fechas especiales). **USDT sin bono.**
+
+**2. Cómo funciona el bono de KARAVAN.**
+- Al pagar con KARAVAN el jugador recibe **gemas de más**: el bono es el % por las gemas del paquete. El **precio en KARAVAN no cambia** y no hay tope de gemas.
+- **10 % de fábrica.** Lo cambias en **Zona GM › Gemas › ◎ Pagos KARAVAN**: campo **«Bono de gemas por pagar con KARAVAN (%)»** (0 a 100; 0 = sin bono) › **💾 Guardar**.
+- **Gemas enteras.** El 10 % de 1 gema es 0,10, así que el juego entrega gemas **enteras** y **guarda la fracción** en la cuenta del jugador para su próxima compra con KARAVAN (saldo propio, separado del bono de BTC). Con 10 %: **50 USDT → 55 💎**; **10 USDT → 11 💎**; **3 USDT → 3 💎 + 0,30 guardados**; diez compras de 1 USDT → 10 💎 + 1 de bono = 11 💎.
+- **Si cambias el % con alguien comprando:** el bono queda fijado al **confirmar**. Si cambias el % entre que el jugador ve la cotización y confirma, el juego le pide revisar el resumen y confirmar otra vez. Una orden que ya se creó conserva el bono con el que nació.
+- **Si algo falla al entregar las gemas:** no se acredita nada, la fracción guardada no se toca y la orden queda pendiente para revisión (igual que antes). Al acreditar **a mano** desde la lista de revisión, también suma el bono.
+- El jugador ve el bono en la pestaña, en cada paquete, en la cotización («Recibes ahora 55 💎 (incluye +5 de bono)»), en la orden y en la pantalla de «pago recibido». En tu panel ves **«bono entregado N 💎»** y, en cada orden reciente, **«· bono +N»**.
+
+**3. El logo.** La pestaña **◎ KARAVAN** lleva el **logo del token** (`kv-token-sm.webp`, que ya estaba en el repositorio), «⭐ Recomendado» y «🎁 +10 % de bono en gemas». **BTC y USDT siguen con ₿ y 💵**: los logos de Bitcoin y de Tether son marcas de terceros y no los dibujo yo; si quieres los logos, mándame los archivos oficiales y los pongo.
+
+**4. Lo que haces tú en el panel (sin código).**
+- **BTC al 3 %:** **Zona GM › Gemas › ₿ Pagos con BTC** › campo **«Bono por pagar en BTC (%)»** = **3** › **💾 Guardar**. (De fábrica está en 10.) Si algún día lo dejas en 0, la pestaña y el texto de ayuda ya no dicen «+0 %».
+- **KARAVAN de 10 % a 5 %** cuando quieras: el mismo campo del punto 2.
+- **Fechas especiales:** por ahora se sube y se baja **a mano** (KARAVAN 10 %, BTC 5 %; al terminar el evento vuelves a 5 % y 3 %). Si prefieres que cambie solo por calendario, es otra versión.
+- **Quién lo ve:** el pago con KARAVAN sigue en **«Solo yo»** hasta que lo pases a **«Todos»** en ese mismo panel. Mientras tanto, los demás jugadores ven la tienda como antes (sin KARAVAN).
+
+**5. No cambia:** precios, paquetes, topes, la Promo Black Friday (no se aplica a KARAVAN), el código del bono de BTC (solo su valor en el panel) y el pago en USDT.
+
+**Cómo subirla.** Descomprime el zip y sube los **7 archivos** a la raíz del repositorio (Add file › Upload files › Commit changes). Luego, en Render: **Manual Deploy › Deploy latest commit** y espera **Live**. Después recarga el juego con Ctrl+Shift+R (o cierra y abre la app) y comprueba: **Menú › Gemas › Comprar** (con el pago con KARAVAN en «Solo yo», lo ves solo tú: la primera pestaña es ◎ KARAVAN con el logo, «⭐ Recomendado» y «🎁 +10 % de bono en gemas»).
+
+**Qué no pude comprobar.** Un celular real (Chromebook o iPhone); un **pago real con KARAVAN de principio a fin** en la cadena (el servidor lo probé con un Solana de mentira y precio fijo); la cadena de regresión completa de versiones anteriores y el `server.js` completo (solo tenía los archivos del paquete v622, no el árbol completo del repositorio); el juego conectado a tu servidor real de Render.
+
+**Cómo se probó.** El módulo **real** `karavan-token.js`, antes contra después, con el almacén, la economía y un Solana de mentira: **80 bien · 0 mal** (control con el módulo viejo: 25 bien · 55 mal); las funciones reales de `play.html`, antes contra después: **177 bien · 0 mal**; los 19 scripts en línea compilan; Chrome real con la página completa y las respuestas reales del servidor: **21 bien · 0 errores** (tienda, cotización, orden, pago recibido y panel del master, de 1 y de 50 USDT); wiki en Chrome real: **18 bien · 0 mal**; capturas vistas una por una.
+
+---
+
+## 1r · Casas de cambio en los pueblos (v625)
+
+**Qué es.** Cambia la **pantalla** (`play.html`) y la **wiki** (`wiki.js`). **El servidor no cambia en esta versión**, pero este paquete **incluye todo lo de la v624** (el bono de gemas de KARAVAN, que sí toca el servidor): por eso, subiendo este zip, haz **Manual Deploy: SÍ**. El relay: **NO**. Si ya subiste la v624, esta va encima; si no, esta la reemplaza. No es acumulado más atrás: la v622 ya está en vivo.
+
+**1. Lo que pediste (1 ene).** Que las tienditas de abajo de cada pueblo (las que parecen mercaditos) sean **casas de cambio**: una para **KARAVAN** (con su logo), otra para **BTC** y otra para **USDT**. El jugador habla con el cambista; el de KARAVAN le da la bienvenida, le explica los beneficios (el bono) y lo manda **directo al mercado oficial de KARAVAN**, para que no compre por error otro token.
+
+**2. Cómo se ve y cómo se usa.**
+- De los **5 puestos** del mercado de cada pueblo de los continentes, los del **2.º, 3.º y 4.º** llevan un letrero con «CAMBIO»: **₿ BTC** a la izquierda, **◎ KARAVAN** en el centro (con el logo del token) y **💵 USDT** a la derecha. El 1.º y el 5.º siguen de adorno, con sus vendedores.
+- Al **pararse frente a un puesto** (por el lado de abajo, como cuando se le habla a un vendedor) aparece el botón **«Cambista»**. No aparece dentro de edificios, bajo tierra ni en las islas.
+- **Cambista de KARAVAN:** da la bienvenida con el nombre del pueblo, explica el **bono de gemas** con el **% que tengas puesto en el panel** (solo si el pago con KARAVAN está encendido para ese jugador; si no, dice que «se está abriendo poco a poco» y no promete nada). Botones: **🔗 Comprar KARAVAN** (abre el mercado de Meteora en una pestaña nueva), **📖 Guía paso a paso** (la wiki), **💎 Pagar gemas con KARAVAN** (abre la tienda ya en la sección Comprar con la pestaña KARAVAN; solo si está encendido), **📋 Copiar dirección** (el mint oficial) y **Despedirse**. Recuerda que la dirección oficial empieza con `HMDM7p` y termina en `b9G5Jt` y que el juego **nunca** pide la frase secreta.
+- **Cambistas de BTC y de USDT:** explican ese método (Binance Pay; el BTC con su bono y su mínimo; 1 USDT = 1 gema), dicen que el BTC y el USDT se consiguen en el **exchange de confianza** del jugador (ellos no los venden) y abren la tienda de gemas en la pestaña de ese método. Si el bono de KARAVAN es mayor, lo mencionan.
+- Todos los diálogos dicen «Esto es información, no asesoría financiera. No prometemos precios ni ganancias.» Los cambistas **solo informan y abren enlaces o pantallas del juego**: no piden claves, no firman nada.
+
+**3. El botón «Comprar KARAVAN».** Abre el enlace que me mandaste: `https://app.meteora.ag/exchange/HMDM7p5Dt7BEqnVyooMrd5oLqn4xGos48x6idgb9G5Jt` (el mint de KARAVAN en Meteora). **Ábrelo tú una vez** y confirma que muestra el intercambio de KARAVAN; si prefieres mandar a los jugadores a la página de la pool (`https://app.meteora.ag/dammv2/HHoTNALSbV62wdzzB7uwXduW823S575B2sscyMngTYdL`), es cambiar una línea.
+
+**4. Comisiones.** Este enlace es un enlace normal de Meteora: **no te da comisión extra** (la pool ya cobra su 2 % de comisión, que va a la tesorería). Si algún día quieres ganar algo por el BTC o el USDT (enlace de referido de un exchange, por ejemplo), es otra versión y habría que avisarlo a los jugadores.
+
+**5. No cambia:** precios, paquetes, topes, la Promo Black Friday, el servidor, ni quién ve el pago con KARAVAN (sigue en **«Solo yo»** hasta que lo pases a **«Todos»**). **Las islas no tienen casas de cambio.** No hay logos de BTC ni de USDT (son marcas de terceros): si los quieres, mándame los archivos oficiales.
+
+**Cómo subirla.** Descomprime el zip y sube los **7 archivos** a la raíz del repositorio (Add file › Upload files › Commit changes). Luego, en Render: **Manual Deploy › Deploy latest commit** y espera **Live**. Después recarga el juego con Ctrl+Shift+R (o cierra y abre la app) y comprueba: en un pueblo, párate abajo frente al puesto del centro (el del logo) y toca **«◎ Cambista de KARAVAN»**.
+
+**Qué no pude comprobar.** Un celular real (Chromebook o iPhone); que el enlace de Meteora abra un intercambio que funcione (solo probé que el botón abre exactamente ese enlace; esa página no se pudo leer desde mi entorno); un **pago real con KARAVAN de principio a fin** en la cadena; la cadena de regresión completa de versiones anteriores y el `server.js` completo (solo tenía los archivos del paquete v622); el juego conectado a tu servidor real de Render (en mis pruebas la pantalla de carga seguía abierta: dibujé el pueblo con las funciones reales del juego y puse al personaje frente al puesto, sin caminar hasta allí); los pueblos de las islas.
+
+**Cómo se probó.** Las funciones **reales** nuevas (y el `cityAt` real) en un entorno de mentira: **208 bien · 0 mal** (y con errores puestos a propósito, la prueba los detecta todos); los 19 scripts en línea compilan; Chrome real con la página completa: **54 bien · 0 errores de JavaScript** (letreros, botón que se ve y responde al clic en PC y celular, diálogos, enlaces, copiar, tienda en «Comprar», celular de 390 px); wiki en Chrome real: **26 bien · 0 mal**; capturas vistas una por una.
+
+---
+
 ## 2 · Mercado USDT con garantía
 
 # Karavan Online (antes Silk Road) — Mercado USDT con garantía (v410) · todo por NUESTRO Binance Pay

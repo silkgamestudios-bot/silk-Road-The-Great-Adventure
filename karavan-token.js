@@ -1,5 +1,8 @@
 'use strict';
 /* Karavan Online · PAGOS CON EL TOKEN KARAVAN (token SPL en Solana) · v608 (v611: la guarda de liquidez mide el dinero REAL del pool)
+   v624: BONO DE GEMAS por pagar con KARAVAN. Porcentaje en Zona GM › Gemas › ◎ Pagos KARAVAN (10 % de fábrica, 0 = sin bono). El precio en KARAVAN NO cambia:
+   el jugador recibe gemas de más. El bono se cuenta en centésimas de gema (10 % de 1 gema = 0,10); se entregan gemas enteras y la fracción sobrante se guarda en la
+   cuenta (a.kvb) para la próxima compra con KARAVAN, igual que el bono de BTC (que usa a.bnf: son dos saldos separados).
    Solo LEE la cadena: el servidor NO tiene llaves, NO firma, NO mueve fondos y NO acuña nada. Quien paga lo hace desde su wallet
    hacia la wallet de tesorería; el servidor mira la cadena, comprueba el pago y acredita las gemas UNA sola vez.
 
@@ -64,9 +67,12 @@ const SCAN_MS=Math.max(1500,+process.env.KVT_SCAN_MS||6000),IDLE_MS=120000,PX_MS
 const LATE=30*60000,GRACE=20000,KEEP=7*864e5,MAXREV=500,MAXLIVE=300;
 const PXWIN=5*60000;                                                       /* promedio de precio de 5 min */
 const PACKS=()=>{try{const p=X.PY&&X.PY._PACKS&&X.PY._PACKS();if(p&&Object.keys(p).length)return p}catch(e){}return {1:1,3:3,5:5,10:10,20:20,50:50}};
+/* v624: bono de gemas. bonusH = centésimas de gema del bono (gemas × %); bnStr = esas centésimas como texto con 2 decimales */
+const bonusH=(g,pct)=>Math.max(0,Math.round((+g||0)*(pct|0)));
+const bnStr=h=>((h|0)/100).toFixed(2);
 const G=()=>{const d=DB.kvt=DB.kvt||{};d.o=d.o||{};d.tx=d.tx||{};d.rt=d.rt||{};d.rv=Array.isArray(d.rv)?d.rv:[];return d};
 function cfg(){const o=(DB.cfg&&DB.cfg.kvt)||{},n=(v,d,lo,hi)=>{v=(v==null||v==='')?NaN:+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):d};
- return{m:n(o.m,0,0,2),ttl:n(o.ttl,15,5,60),gd:n(o.gd,5,0,50),dev:n(o.dev,15,1,60),liq:n(o.liq,1000,0,1e7),dcap:n(o.dcap,300,0,1e6),acap:n(o.acap,100,0,1e5),ev:n(o.ev,30,0,100)}}
+ return{m:n(o.m,0,0,2),ttl:n(o.ttl,15,5,60),gd:n(o.gd,5,0,50),dev:n(o.dev,15,1,60),liq:n(o.liq,1000,0,1e7),dcap:n(o.dcap,300,0,1e6),acap:n(o.acap,100,0,1e5),ev:n(o.ev,30,0,100),bp:n(o.bp,10,0,100)}}
 function configured(){return !!(RPC&&isKey(MINT)&&isKey(TREASURY)&&GENESIS[CLUSTER]&&(PXMODE==='dexscreener'||(PXMODE==='fixed'&&TEST&&/^\d+(\.\d+)?$/.test(FIXED)&&parseDec(FIXED,PS)>0n)))}
 function why(){return !RPC?'Falta KVT_RPC_URL':!isKey(MINT)?'Falta KVT_MINT (o no es una dirección válida)':!isKey(TREASURY)?'Falta KVT_TREASURY (o no es una dirección válida)':!GENESIS[CLUSTER]?'KVT_CLUSTER debe ser devnet o mainnet-beta':PXMODE==='fixed'&&!TEST?'El precio fijo solo se permite en devnet':PXMODE==='fixed'&&!/^\d+(\.\d+)?$/.test(FIXED)?'Falta KVT_FIXED_USD':PXMODE!=='dexscreener'&&PXMODE!=='fixed'?'KVT_PRICE_MODE debe ser dexscreener o fixed':''}
 const visible=u=>{const c=cfg();return c.m===2||(c.m===1&&!!S.isMaster(u))};
@@ -144,7 +150,7 @@ function newRef(){const{publicKey}=crypto.generateKeyPairSync('ed25519');return 
 function pending(u){const d=G(),t=now();for(const id in d.o){const o=d.o[id];if(o.u===u&&o.st==='p'&&t<o.x)return o}return null}
 function payUrl(o,qr){return 'solana:'+TREASURY+'?amount='+encodeURIComponent(fmtUnits(o.a,o.dec))+'&spl-token='+MINT+'&reference='+o.ref+'&label='+encodeURIComponent(qr?'Karavan':'Karavan Online')+(qr?'':'&message='+encodeURIComponent(o.g+' gemas · orden '+o.id))}
 function view(o){const t=now(),live=o.st==='p'&&t<o.x,st=o.st==='paid'?'paid':(live?'p':'exp'),amt=fmtUnits(o.a,o.dec);
- return{id:o.id,st,b:o.b,g:o.g,amt,amtF:commas(amt),sym:'KARAVAN',ref:o.ref,to:TREASURY,mint:MINT,url:payUrl(o),qr:payUrl(o,1),px:pxView(BigInt(o.pu)),left:live?Math.max(0,o.x-t):0,ttl:o.x-o.t,test:TEST,cl:CLUSTER,tx:o.tx||''}}
+ return{id:o.id,st,b:o.b,g:o.g,amt,amtF:commas(amt),sym:'KARAVAN',ref:o.ref,to:TREASURY,mint:MINT,url:payUrl(o),qr:payUrl(o,1),px:pxView(BigInt(o.pu)),left:live?Math.max(0,o.x-t):0,ttl:o.x-o.t,test:TEST,cl:CLUSTER,tx:o.tx||'',bp:o.bp|0,bn:bnStr(o.bh),bg:o.st==='paid'?(o.bg|0):0}}
 function clean(){const d=G(),t=now();for(const u in QU)if(QU[u].x<t)delete QU[u];
  for(const id in d.o){const o=d.o[id];if(o.st!=='paid'&&t>o.x+KEEP){delete d.o[id];S.dirty()}}
  const k=Object.keys(d.tx);if(k.length>20000){k.sort((a,b)=>d.tx[a].t-d.tx[b].t).slice(0,k.length-15000).forEach(x=>delete d.tx[x]);S.dirty()}}
@@ -153,8 +159,8 @@ const ops={};
 ops['kvt.cfg']=(u)=>{
  if(!visible(u))return{ok:1,on:0};
  const c=cfg(),rdy=!!(configured()&&CH.ok&&G().init),p=PACKS();
- return{ok:1,on:1,rdy:rdy?1:0,why:S.isMaster(u)?(why()||(!CH.ok?CH.err:'')):'',test:TEST,cl:CLUSTER,sym:'KARAVAN',mint:MINT,to:TREASURY,dec:CH.dec==null?0:CH.dec,ttl:c.ttl,
-  packs:Object.keys(p).map(b=>({b:+b,g:p[b]})).sort((x,y)=>x.b-y.b)}};
+ return{ok:1,on:1,rdy:rdy?1:0,why:S.isMaster(u)?(why()||(!CH.ok?CH.err:'')):'',test:TEST,cl:CLUSTER,sym:'KARAVAN',mint:MINT,to:TREASURY,dec:CH.dec==null?0:CH.dec,ttl:c.ttl,bp:c.bp,bnf:(((E.acct(u)||{}).kvb)|0),
+  packs:Object.keys(p).map(b=>({b:+b,g:p[b],bn:bnStr(bonusH(p[b],c.bp))})).sort((x,y)=>x.b-y.b)}};
 ops['kvt.quote']=async(u,m)=>{
  if(!visible(u))return err('El pago con KARAVAN aún no está disponible');
  if(!configured()||!CH.ok||!G().init)return err('El pago con KARAVAN no está listo ahora mismo: intenta de nuevo en unos minutos');
@@ -162,10 +168,10 @@ ops['kvt.quote']=async(u,m)=>{
  const a=E.acct(u),t0=now();a.kvQ=(a.kvQ||[]).filter(x=>t0-x<300000);if(a.kvQ.length>=20)return err('Demasiadas cotizaciones seguidas: espera un momento');a.kvQ.push(t0);
  const ce=capErr(u,base);if(ce)return err(ce);
  let q;try{if(now()-PX.t>PX_MS)await pxFetch();q=quotePrice()}catch(e){return err(String((e&&e.message)||e))}
- const t=now(),n0=unitsFor(base*100,q.p,CH.dec),units=pickUnits(n0,t,u),id='q'+E.rid(8);
- QU[u]={id,b:base,a:units.toString(),pu:q.p.toString(),t,x:t+QTTL,g:p[base]};
+ const t=now(),n0=unitsFor(base*100,q.p,CH.dec),units=pickUnits(n0,t,u),id='q'+E.rid(8),bp=cfg().bp,bh=bonusH(p[base],bp),bnf=(a.kvb|0),acc=bnf+bh;
+ QU[u]={id,b:base,a:units.toString(),pu:q.p.toString(),t,x:t+QTTL,g:p[base],bh,bp};
  const amt=fmtUnits(units,CH.dec);
- return{ok:1,qid:id,b:base,g:p[base],amt,amtF:commas(amt),sym:'KARAVAN',px:pxView(q.p),left:QTTL,ttl:cfg().ttl,test:TEST,cl:CLUSTER,ts:t}};
+ return{ok:1,qid:id,b:base,g:p[base],amt,amtF:commas(amt),sym:'KARAVAN',px:pxView(q.p),left:QTTL,ttl:cfg().ttl,test:TEST,cl:CLUSTER,ts:t,bp,bn:bnStr(bh),bnf,bgn:Math.floor(acc/100),bna:acc%100}};
 ops['kvt.new']=(u,m)=>{
  if(!visible(u))return err('El pago con KARAVAN aún no está disponible');
  if(!configured()||!CH.ok||!G().init)return err('El pago con KARAVAN no está listo ahora mismo: intenta de nuevo en unos minutos');
@@ -173,12 +179,13 @@ ops['kvt.new']=(u,m)=>{
  const a=E.acct(u),t=now();a.kvN=(a.kvN||[]).filter(x=>t-x<600000);if(a.kvN.length>=6)return err('Demasiadas órdenes seguidas: espera unos minutos');
  const ex=pending(u);if(ex&&ex.b===base&&ex.x-t>60000)return Object.assign({ok:1},view(ex));
  const q=QU[u];if(!q||q.id!==String(m.qid||'')||q.b!==base||t>q.x)return{ok:1,rq:1,msg:'La cotización venció. Revisa el nuevo monto y confirma otra vez.'};
+ if((q.bh|0)!==bonusH(p[base],cfg().bp))return{ok:1,rq:1,msg:'Cambió el bono de este paquete. Revisa el nuevo resumen y confirma otra vez.'};
  const ce=capErr(u,base);if(ce)return err(ce);
  const d=G();let live=0;for(const id in d.o){const o=d.o[id];if(o.st==='p'&&t<o.x)live++}if(live>=MAXLIVE)return err('Hay muchos pedidos ahora mismo: intenta de nuevo en un minuto');
  if(ex){ex.st='exp';ex.x=Math.min(ex.x,t)}   /* otro paquete: la orden anterior se cierra (su monto queda reservado un rato por si ya pagaron) */
  a.kvN.push(t);delete QU[u];
- const id='k'+E.rid(8),o=d.o[id]={id,u,k:'kvt',cur:'KVT',b:base,g:q.g,a:q.a,dec:CH.dec,pu:q.pu,ref:newRef(),t,x:t+cfg().ttl*60000,st:'p'};S.dirty();
- log('[kvt] orden '+id+' de '+(a.nm||u)+': '+fmtUnits(o.a,o.dec)+' KARAVAN ('+pxView(BigInt(o.pu))+' USD c/u) → '+o.g+' gemas (paquete '+base+')'+(TEST?' · DEVNET':''));
+ const id='k'+E.rid(8),o=d.o[id]={id,u,k:'kvt',cur:'KVT',b:base,g:q.g,a:q.a,dec:CH.dec,pu:q.pu,ref:newRef(),t,x:t+cfg().ttl*60000,st:'p',bh:q.bh|0,bp:q.bp|0};S.dirty();
+ log('[kvt] orden '+id+' de '+(a.nm||u)+': '+fmtUnits(o.a,o.dec)+' KARAVAN ('+pxView(BigInt(o.pu))+' USD c/u) → '+o.g+' gemas'+(o.bh?' + bono '+bnStr(o.bh)+' ('+(o.bp|0)+' %)':'')+' (paquete '+base+')'+(TEST?' · DEVNET':''));
  return Object.assign({ok:1},view(o))};
 ops['kvt.status']=(u,m)=>{const o=G().o[String(m.id||'')];if(!o||o.u!==u)return err('Orden no encontrada');if(o.st==='p'&&now()<o.x+LATE)kick();const v=view(o);v.chk=lastOkScan?Math.round((now()-lastOkScan)/1000):-1;return Object.assign({ok:1},v)};
 ops['kvt.mine']=(u)=>{const o=visible(u)?pending(u):null;return o?Object.assign({ok:1},view(o)):{ok:1,none:1}};
@@ -196,14 +203,17 @@ ops['kvt.report']=(u,m)=>{
 /* ---------- acreditar y revisión manual ---------- */
 function credit(o,sig,ts,how,a){
  if(o.st==='paid')return false;const d=G(),ac=E.acct(o.u);
+ /* v624: bono = lo que la cuenta tenía guardado + el de esta orden (centésimas); se entregan gemas enteras y el resto se guarda. UNA sola entrega de gemas: si falla, no se acredita nada y la fracción guardada no se toca */
+ const acc=((ac&&ac.kvb)|0)+(o.bh|0),bg=Math.floor(acc/100),rem=acc%100;
  o.st='paid';o.tx=sig;o.pt=now();o.bt=ts;o.how=how||'auto';d.tx[sig]={t:now(),o:o.id,s:'ok'};
  if(a){o.rcv=a.delta.toString();o.snd=a.sender||'';o.sl=a.slot|0}
- try{E.grantGems(o.u,o.g,'own','pago KARAVAN '+fmtUnits(o.a,o.dec)+' (Solana '+sig.slice(0,10)+'…)')}
+ try{E.grantGems(o.u,o.g+bg,'own','pago KARAVAN '+fmtUnits(o.a,o.dec)+(bg>0?' + bono '+bg+' ('+(o.bp|0)+' %)':'')+' (Solana '+sig.slice(0,10)+'…)')}
  catch(e){o.st='p';delete o.tx;delete o.pt;delete o.bt;delete o.how;delete d.tx[sig];log('[kvt] ERROR acreditando '+o.id+': '+(e&&e.stack||e));throw e}
+ if(ac)ac.kvb=rem;o.bg=bg;o.bf=rem;const tot=o.g+bg;
  S.dirty();
- try{S.push(o.u,{t:'note',m:'💎 ¡Pago con KARAVAN recibido! Se acreditaron '+o.g+' gemas'})}catch(e){}
- log('[kvt] PAGADA '+o.id+' '+(ac.nm||o.u)+': '+fmtUnits(o.a,o.dec)+' KARAVAN → +'+o.g+' gemas · tx '+sig+' ('+(how||'auto')+')'+(TEST?' · DEVNET':''));
- try{S.notify((TEST?'🧪 (devnet) ':'')+'◎ KARAVAN ONLINE · Pago en KARAVAN recibido\nJugador: '+String(ac.nm||o.u).slice(0,30)+'\nMonto: '+fmtUnits(o.a,o.dec)+' KARAVAN (≈ '+o.b+' USDT) → '+o.g+' 💎\nTx: '+sig)}catch(e){}
+ try{S.push(o.u,{t:'note',m:'💎 ¡Pago con KARAVAN recibido! Se acreditaron '+tot+' gemas'+(bg>0?' (incluye +'+bg+' de bono KARAVAN)':'')})}catch(e){}
+ log('[kvt] PAGADA '+o.id+' '+(ac.nm||o.u)+': '+fmtUnits(o.a,o.dec)+' KARAVAN → +'+o.g+' gemas +'+bg+' de bono (resto del bono guardado: '+rem+'/100) · tx '+sig+' ('+(how||'auto')+')'+(TEST?' · DEVNET':''));
+ try{S.notify((TEST?'🧪 (devnet) ':'')+'◎ KARAVAN ONLINE · Pago en KARAVAN recibido\nJugador: '+String(ac.nm||o.u).slice(0,30)+'\nMonto: '+fmtUnits(o.a,o.dec)+' KARAVAN (≈ '+o.b+' USDT) → '+tot+' 💎 (bono '+bg+')\nTx: '+sig)}catch(e){}
  return true}
 function pushRv(why_,sig,ts,delta,o,a,info){
  const d=G(),nm=o?String((E.acct(o.u)||{}).nm||o.u).slice(0,24):'';
@@ -303,21 +313,21 @@ ops['adm.kvt.get']=async(u)=>{if(!S.isMaster(u))return err('Solo el master');
  if(configured()&&c.m>0&&now()-PX.t>PX_MS)await pxFetch();
  try{const q=quotePrice();px={p:pxView(q.p),spot:pxView(q.spot),twap:q.twap?pxView(q.twap):'',liq:Math.round(q.liq),liqt:Math.round(q.liqt||0),age:t-PX.t,src:PX.src}}catch(e){pe=String((e&&e.message)||e);px=PX.p?{p:'',spot:pxView(PX.p),twap:twap().p?pxView(twap().p):'',liq:Math.round(PX.liq),liqt:Math.round(PX.liqt||0),age:t-PX.t,src:PX.src}:null}
  if(configured()&&c.m>0&&now()-lastProbe>60000)await probe();
- let n=0,tok=0n,usd=0,pend=0;for(const id in d.o){const o=d.o[id];if(o.st==='paid'){n++;tok+=BigInt(o.rcv||o.a);usd+=o.b}else if(o.st==='p'&&t<o.x)pend++}
- const l=Object.values(d.o).sort((a,b)=>b.t-a.t).slice(0,15).map(o=>({id:o.id,nm:String((E.acct(o.u)||{}).nm||o.u).slice(0,20),b:o.b,amt:fmtUnits(o.a,o.dec),st:o.st==='paid'?'paid':(o.st==='p'&&t<o.x?'p':'exp'),how:o.how||'',t:o.t,tx:o.tx||'',snd:o.snd||''}));
+ let n=0,tok=0n,usd=0,pend=0,bgs=0;for(const id in d.o){const o=d.o[id];if(o.st==='paid'){n++;tok+=BigInt(o.rcv||o.a);usd+=o.b;bgs+=o.bg|0}else if(o.st==='p'&&t<o.x)pend++}
+ const l=Object.values(d.o).sort((a,b)=>b.t-a.t).slice(0,15).map(o=>({id:o.id,nm:String((E.acct(o.u)||{}).nm||o.u).slice(0,20),b:o.b,amt:fmtUnits(o.a,o.dec),st:o.st==='paid'?'paid':(o.st==='p'&&t<o.x?'p':'exp'),how:o.how||'',t:o.t,tx:o.tx||'',snd:o.snd||'',bg:o.bg|0}));
  const bal=await treasuryBal(),dec=CH.dec||0;
  return{ok:1,cfg:c,conf:configured(),why:why(),test:TEST,cl:CLUSTER,rpc:host(),commit:COMMIT,pxm:PXMODE,mint:MINT,to:TREASURY,
   ch:{ok:CH.ok,err:CH.err,age:CH.t?t-CH.t:0,dec:CH.dec,supply:CH.supply,mintAuth:CH.mintAuth,freezeAuth:CH.freezeAuth,ata:CH.ata,ataOk:CH.ataOk,bal:bal},
-  px,perr:pe,st:{n,tok:tok.toString(),usd,pend,evTok:(tok*BigInt(c.ev)/100n).toString(),rv:d.rv.filter(x=>!x.done).length,init:!!d.init},l,
+  px,perr:pe,st:{n,tok:tok.toString(),usd,pend,bg:bgs,evTok:(tok*BigInt(c.ev)/100n).toString(),rv:d.rv.filter(x=>!x.done).length,init:!!d.init},l,
   last:lastOkScan||0,errn:lastErr||'',dec}};
 ops['adm.kvt.set']=(u,m)=>{if(!S.isMaster(u))return err('Solo el master');
  const cf=DB.cfg=DB.cfg||{},old=cfg(),by=String((E.acct(u)||{}).nm||u).slice(0,18),n=(v,d,lo,hi)=>{if(v==null||v==='')return d;v=Math.round(+v);return Number.isFinite(v)&&v>=lo&&v<=hi?v:null};
- const nw={m:n(m.m,old.m,0,2),ttl:n(m.ttl,old.ttl,5,60),gd:n(m.gd,old.gd,0,50),dev:n(m.dev,old.dev,1,60),liq:n(m.liq,old.liq,0,1e7),dcap:n(m.dcap,old.dcap,0,1e6),acap:n(m.acap,old.acap,0,1e5),ev:n(m.ev,old.ev,0,100)};
- if(Object.values(nw).some(x=>x==null))return err('Revisa los valores: modo 0 a 2, vigencia 5 a 60 min, caída 0 a 50 %, salto 1 a 60 %, dinero real mínimo en el pool ≥ 0, topes ≥ 0, eventos 0 a 100 %');
+ const nw={m:n(m.m,old.m,0,2),ttl:n(m.ttl,old.ttl,5,60),gd:n(m.gd,old.gd,0,50),dev:n(m.dev,old.dev,1,60),liq:n(m.liq,old.liq,0,1e7),dcap:n(m.dcap,old.dcap,0,1e6),acap:n(m.acap,old.acap,0,1e5),ev:n(m.ev,old.ev,0,100),bp:n(m.bp,old.bp,0,100)};
+ if(Object.values(nw).some(x=>x==null))return err('Revisa los valores: modo 0 a 2, vigencia 5 a 60 min, caída 0 a 50 %, salto 1 a 60 %, dinero real mínimo en el pool ≥ 0, topes ≥ 0, eventos 0 a 100 %, bono 0 a 100 %');
  if(nw.m>0&&!configured())return err('Primero faltan variables en Render: '+why());
  if(nw.m===2&&!CH.ok)return err('No puedo encender para todos: la comprobación de la cadena falla ('+(CH.err||'sin comprobar')+')');
  cf.kvt=Object.assign({},nw,{ts:now(),by:String((E.acct(u)||{}).nm||u).slice(0,20)});S.dirty();
- const txt='modo '+['APAGADO','solo master','todos'][nw.m]+' · orden '+nw.ttl+' min · caída '+nw.gd+' % · salto '+nw.dev+' % · dinero real mín. en el pool '+nw.liq+' USD · topes '+nw.dcap+'/'+nw.acap+' USDT';S.log('[master] pagos KARAVAN: '+txt+(TEST?' · DEVNET':''));
+ const txt='modo '+['APAGADO','solo master','todos'][nw.m]+' · bono '+nw.bp+' % · orden '+nw.ttl+' min · caída '+nw.gd+' % · salto '+nw.dev+' % · dinero real mín. en el pool '+nw.liq+' USD · topes '+nw.dcap+'/'+nw.acap+' USDT';S.log('[master] pagos KARAVAN: '+txt+(TEST?' · DEVNET':''));
  try{const e=S.ECO;e.gm=e.gm||{};e.gm.log=e.gm.log||[];e.gm.log.unshift({t:now(),by,k:'kvt',to:'',q:0,m:txt.slice(0,80)});if(e.gm.log.length>200)e.gm.log.length=200;S.dirty()}catch(x){}
  if(nw.m>0){probe().then(()=>pxFetch()).then(()=>kick()).catch(()=>{})}
  return{ok:1,cfg:nw}};

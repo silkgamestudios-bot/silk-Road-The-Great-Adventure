@@ -1,4 +1,4 @@
-const V='sr-v622';
+const V='sr-v625';
 /* v537: service worker de caché para la app instalada (PWA). Hace que el juego abra mucho más rápido:
    · imágenes/sonidos/fuentes → de la caché al instante y se refrescan por detrás (stale-while-revalidate)
    · html / js / css / json → siempre lo más nuevo de la red (con respaldo en caché si no hay conexión)
